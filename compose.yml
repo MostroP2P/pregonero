@@ -1,0 +1,20 @@
+services:
+  pregonero:
+    # Built by GitHub Actions on every push to main. `docker compose build` builds it
+    # from source instead.
+    image: ghcr.io/forte11cuba/pregonero:latest
+    build: .
+    restart: unless-stopped
+    # Only TELEGRAM_TOKEN is required; see .env.example for the optional variables.
+    env_file: .env
+    volumes:
+      # The database: linked channels, nodes, relays and published messages.
+      - pregonero-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pregonero-data:

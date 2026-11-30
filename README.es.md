@@ -113,6 +113,23 @@ SQLite. Variables opcionales:
 
 ### 3. Arrancar
 
+Con Docker, usando la imagen que GitHub Actions construye desde `main`:
+
+```bash
+mkdir pregonero && cd pregonero
+curl -O https://raw.githubusercontent.com/Forte11Cuba/pregonero/main/compose.yml
+echo "TELEGRAM_TOKEN=123456:ABC..." > .env && chmod 600 .env
+docker compose pull
+docker compose up -d
+docker compose logs -f
+```
+
+La base de datos vive en el volumen `pregonero-data`. Para actualizar: `docker compose pull
+&& docker compose up -d`. El subcomando `relays` se ejecuta dentro del contenedor:
+`docker compose exec pregonero pregonero relays list`.
+
+O desde el código:
+
 ```bash
 cargo build --release
 ./target/release/pregonero
