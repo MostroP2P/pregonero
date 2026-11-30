@@ -1,0 +1,19 @@
+[Unit]
+Description=pregonero: Mostro orders to Telegram channels
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# pregonero reads .env and keeps its database in this directory.
+WorkingDirectory=/opt/pregonero
+ExecStart=/usr/local/bin/pregonero
+Restart=always
+RestartSec=10
+User=pregonero
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/pregonero
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+[package]
+name = "pregonero"
+version = "0.1.0"
+edition = "2024"
+description = "Publishes the orders of one or more Mostro nodes to Telegram channels and removes them once they are no longer available"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+dotenvy = "0.15"
+futures = "0.3"
+mostro-core = "0.17"
+nostr-sdk = "0.45"
+percent-encoding = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+rusqlite = { version = "0.31", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+
+[dev-dependencies]
+nostr-sdk = { version = "0.45", features = ["local-relay"] }
