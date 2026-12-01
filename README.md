@@ -154,7 +154,9 @@ doctl apps create --spec .do/app.yaml
 
 Then set the secrets `TELEGRAM_TOKEN`, `LITESTREAM_ACCESS_KEY_ID` and
 `LITESTREAM_SECRET_ACCESS_KEY` in the app settings. Keep `instance_count` at 1: two
-instances would corrupt the replica and compete for Telegram updates.
+instances would corrupt the replica and compete for Telegram updates. During a deploy
+App Platform briefly runs the old and new containers together; the new one waits
+`LITESTREAM_HANDOFF_SECS` before restoring so the old one has stopped and flushed by then.
 
 | Variable | Default | |
 |---|---|---|
@@ -162,6 +164,7 @@ instances would corrupt the replica and compete for Telegram updates.
 | `LITESTREAM_PATH` | `pregonero` | Prefix inside the bucket, one per deployment |
 | `LITESTREAM_REGION` | `nyc3` | Spaces region |
 | `LITESTREAM_ENDPOINT` | `<region>.digitaloceanspaces.com` | S3 endpoint |
+| `LITESTREAM_HANDOFF_SECS` | `60` | Wait before restoring, so the container being replaced can stop and flush first |
 
 ### Relays
 

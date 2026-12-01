@@ -156,6 +156,9 @@ doctl apps create --spec .do/app.yaml
 Después define los secretos `TELEGRAM_TOKEN`, `LITESTREAM_ACCESS_KEY_ID` y
 `LITESTREAM_SECRET_ACCESS_KEY` en la configuración de la app. Deja `instance_count` en 1:
 dos instancias corromperían la réplica y competirían por las actualizaciones de Telegram.
+Durante un deploy App Platform corre brevemente el contenedor viejo y el nuevo a la vez; el
+nuevo espera `LITESTREAM_HANDOFF_SECS` antes de restaurar para que el viejo ya se haya
+detenido y vaciado.
 
 | Variable | Por defecto | |
 |---|---|---|
@@ -163,6 +166,7 @@ dos instancias corromperían la réplica y competirían por las actualizaciones 
 | `LITESTREAM_PATH` | `pregonero` | Prefijo dentro del bucket, uno por despliegue |
 | `LITESTREAM_REGION` | `nyc3` | Región de Spaces |
 | `LITESTREAM_ENDPOINT` | `<región>.digitaloceanspaces.com` | Endpoint S3 |
+| `LITESTREAM_HANDOFF_SECS` | `60` | Espera antes de restaurar, para que el contenedor reemplazado se detenga y vacíe primero |
 
 ### Relays
 

@@ -21,6 +21,9 @@ workers:
     # One writer only: two instances would corrupt the Litestream replica and fight
     # over Telegram getUpdates.
     instance_count: 1
+    # Time the old container gets between SIGTERM and SIGKILL to flush to Spaces.
+    termination:
+      grace_period_seconds: 120
     alerts:
       - rule: RESTART_COUNT
         operator: GREATER_THAN
@@ -45,6 +48,11 @@ workers:
       - key: LITESTREAM_ENDPOINT
         scope: RUN_TIME
         value: "nyc3.digitaloceanspaces.com"
+      # Seconds a new container waits before restoring, so the one it replaces can stop
+      # and flush first (deploy/replicated.sh). Must stay well under the grace period.
+      - key: LITESTREAM_HANDOFF_SECS
+        scope: RUN_TIME
+        value: "60"
       - key: LITESTREAM_ACCESS_KEY_ID
         scope: RUN_TIME
         type: SECRET
