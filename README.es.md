@@ -138,6 +138,36 @@ cargo build --release
 Hay una unidad de systemd de ejemplo en
 [`systemd/pregonero.service`](systemd/pregonero.service).
 
+#### DigitalOcean App Platform
+
+App Platform no tiene disco persistente, así que la base de datos se replica a un bucket
+de DO Spaces con [Litestream](https://litestream.io): la imagen la restaura al arrancar y
+envía cada escritura de vuelta. Sin `LITESTREAM_BUCKET` la imagen arranca pregonero
+directamente, así que Docker Compose no cambia.
+
+```bash
+# Un bucket (desde el panel) y una key limitada a él
+doctl spaces keys create pregonero-litestream \
+  --grants 'bucket=mostro-pregonero;permission=readwrite'
+
+doctl apps create --spec .do/app.yaml
+```
+
+Después define los secretos `TELEGRAM_TOKEN`, `LITESTREAM_ACCESS_KEY_ID` y
+`LITESTREAM_SECRET_ACCESS_KEY` en la configuración de la app. Deja `instance_count` en 1:
+dos instancias corromperían la réplica y competirían por las actualizaciones de Telegram.
+Durante un deploy App Platform corre brevemente el contenedor viejo y el nuevo a la vez; el
+nuevo espera `LITESTREAM_HANDOFF_SECS` antes de restaurar para que el viejo ya se haya
+detenido y vaciado.
+
+| Variable | Por defecto | |
+|---|---|---|
+| `LITESTREAM_BUCKET` | (sin definir, sin réplica) | Bucket de Spaces |
+| `LITESTREAM_PATH` | `pregonero` | Prefijo dentro del bucket, uno por despliegue |
+| `LITESTREAM_REGION` | `nyc3` | Región de Spaces |
+| `LITESTREAM_ENDPOINT` | `<región>.digitaloceanspaces.com` | Endpoint S3 |
+| `LITESTREAM_HANDOFF_SECS` | `60` | Espera antes de restaurar, para que el contenedor reemplazado se detenga y vacíe primero |
+
 ### Relays
 
 Pregonero encuentra los nodos, y los usa como respaldo, a través de unos pocos relays
