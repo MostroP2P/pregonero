@@ -2,7 +2,7 @@
 #   doctl apps create --spec .do/app.yaml
 # Every Pregonero is its own bot. Before creating, replace the two CHANGE-ME values:
 # github.repo (your fork, which App Platform builds from) and LITESTREAM_BUCKET (your
-# Spaces bucket). Adjust LITESTREAM_REGION and LITESTREAM_ENDPOINT if it is not in nyc3.
+# Spaces bucket). Change LITESTREAM_REGION if it is not in nyc3; the endpoint follows it.
 # Secrets are not stored here: set TELEGRAM_TOKEN and the Spaces keys in the app after
 # creating it (they stay encrypted in DO).
 #
@@ -54,9 +54,6 @@ workers:
       - key: LITESTREAM_REGION
         scope: RUN_TIME
         value: "nyc3"
-      - key: LITESTREAM_ENDPOINT
-        scope: RUN_TIME
-        value: "nyc3.digitaloceanspaces.com"
       # Seconds a new container waits before restoring, so the one it replaces can stop
       # and flush first (deploy/replicated.sh). Must stay well under the grace period.
       - key: LITESTREAM_HANDOFF_SECS
