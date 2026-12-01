@@ -144,13 +144,18 @@ with [Litestream](https://litestream.io): the image restores it on startup and s
 every write back. Without `LITESTREAM_BUCKET` the image runs pregonero directly, so
 Docker Compose is unaffected.
 
-```bash
-# A bucket (from the panel) and a key restricted to it
-doctl spaces keys create pregonero-litestream \
-  --grants 'bucket=mostro-pregonero;permission=readwrite'
+Every Pregonero is its own bot, with its own bucket:
 
-doctl apps create --spec .do/app.yaml
-```
+1. Fork this repository: App Platform builds from your fork.
+2. Create a private Spaces bucket in the panel, and a key restricted to it:
+   ```bash
+   doctl spaces keys create pregonero-litestream \
+     --grants 'bucket=<your-bucket>;permission=readwrite'
+   ```
+3. In [`.do/app.yaml`](.do/app.yaml), replace the two `CHANGE-ME` values: `github.repo`
+   (your fork) and `LITESTREAM_BUCKET` (your bucket). Change `LITESTREAM_REGION` if the
+   bucket is not in `nyc3`.
+4. `doctl apps create --spec .do/app.yaml`
 
 Then set the secrets `TELEGRAM_TOKEN`, `LITESTREAM_ACCESS_KEY_ID` and
 `LITESTREAM_SECRET_ACCESS_KEY` in the app settings. Keep `instance_count` at 1: two

@@ -1,5 +1,8 @@
 # DigitalOcean App Platform spec, used once to create the app:
 #   doctl apps create --spec .do/app.yaml
+# Every Pregonero is its own bot. Before creating, replace the two CHANGE-ME values:
+# github.repo (your fork, which App Platform builds from) and LITESTREAM_BUCKET (your
+# Spaces bucket). Adjust LITESTREAM_REGION and LITESTREAM_ENDPOINT if it is not in nyc3.
 # Secrets are not stored here: set TELEGRAM_TOKEN and the Spaces keys in the app after
 # creating it (they stay encrypted in DO).
 #
@@ -20,7 +23,7 @@ workers:
     dockerfile_path: Dockerfile
     source_dir: /
     github:
-      repo: MostroP2P/pregonero
+      repo: CHANGE-ME/pregonero
       branch: main
       deploy_on_push: true
     instance_size_slug: apps-s-1vcpu-0.5gb
@@ -44,7 +47,7 @@ workers:
         value: "pregonero=info,nostr_sdk=warn"
       - key: LITESTREAM_BUCKET
         scope: RUN_TIME
-        value: "mostro-pregonero"
+        value: "CHANGE-ME"
       - key: LITESTREAM_PATH
         scope: RUN_TIME
         value: "pregonero"
