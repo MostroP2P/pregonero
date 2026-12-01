@@ -145,13 +145,18 @@ de DO Spaces con [Litestream](https://litestream.io): la imagen la restaura al a
 envía cada escritura de vuelta. Sin `LITESTREAM_BUCKET` la imagen arranca pregonero
 directamente, así que Docker Compose no cambia.
 
-```bash
-# Un bucket (desde el panel) y una key limitada a él
-doctl spaces keys create pregonero-litestream \
-  --grants 'bucket=mostro-pregonero;permission=readwrite'
+Cada Pregonero es su propio bot, con su propio bucket:
 
-doctl apps create --spec .do/app.yaml
-```
+1. Haz un fork de este repositorio: App Platform construye desde tu fork.
+2. Crea un bucket privado de Spaces en el panel y una key limitada a él:
+   ```bash
+   doctl spaces keys create pregonero-litestream \
+     --grants 'bucket=<tu-bucket>;permission=readwrite'
+   ```
+3. En [`.do/app.yaml`](.do/app.yaml), reemplaza los dos valores `CHANGE-ME`: `github.repo`
+   (tu fork) y `LITESTREAM_BUCKET` (tu bucket). Cambia `LITESTREAM_REGION` si el bucket
+   no está en `nyc3`.
+4. `doctl apps create --spec .do/app.yaml`
 
 Después define los secretos `TELEGRAM_TOKEN`, `LITESTREAM_ACCESS_KEY_ID` y
 `LITESTREAM_SECRET_ACCESS_KEY` en la configuración de la app. Deja `instance_count` en 1:
