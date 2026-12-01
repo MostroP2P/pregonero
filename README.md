@@ -137,6 +137,32 @@ cargo build --release
 
 A sample systemd unit is in [`systemd/pregonero.service`](systemd/pregonero.service).
 
+#### DigitalOcean App Platform
+
+App Platform has no persistent disk, so the database is replicated to a DO Spaces bucket
+with [Litestream](https://litestream.io): the image restores it on startup and streams
+every write back. Without `LITESTREAM_BUCKET` the image runs pregonero directly, so
+Docker Compose is unaffected.
+
+```bash
+# A bucket (from the panel) and a key restricted to it
+doctl spaces keys create pregonero-litestream \
+  --grants 'bucket=mostro-pregonero;permission=readwrite'
+
+doctl apps create --spec .do/app.yaml
+```
+
+Then set the secrets `TELEGRAM_TOKEN`, `LITESTREAM_ACCESS_KEY_ID` and
+`LITESTREAM_SECRET_ACCESS_KEY` in the app settings. Keep `instance_count` at 1: two
+instances would corrupt the replica and compete for Telegram updates.
+
+| Variable | Default | |
+|---|---|---|
+| `LITESTREAM_BUCKET` | (unset, no replication) | Spaces bucket |
+| `LITESTREAM_PATH` | `pregonero` | Prefix inside the bucket, one per deployment |
+| `LITESTREAM_REGION` | `nyc3` | Spaces region |
+| `LITESTREAM_ENDPOINT` | `<region>.digitaloceanspaces.com` | S3 endpoint |
+
 ### Relays
 
 Pregonero finds nodes, and falls back for them, through a few bootstrap relays. They are
