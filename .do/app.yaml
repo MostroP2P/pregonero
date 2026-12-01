@@ -1,0 +1,53 @@
+# DigitalOcean App Platform spec. Create with `doctl apps create --spec .do/app.yaml`,
+# update with `doctl apps update <id> --spec .do/app.yaml`. Secrets are not stored here:
+# set TELEGRAM_TOKEN and the Spaces keys in the app after creating it (they stay
+# encrypted in DO).
+name: pregonero
+region: nyc
+
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DEPLOYMENT_LIVE
+
+workers:
+  - name: bot
+    dockerfile_path: Dockerfile
+    source_dir: /
+    github:
+      repo: MostroP2P/pregonero
+      branch: main
+      deploy_on_push: true
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    # One writer only: two instances would corrupt the Litestream replica and fight
+    # over Telegram getUpdates.
+    instance_count: 1
+    alerts:
+      - rule: RESTART_COUNT
+        operator: GREATER_THAN
+        value: 3
+        window: FIVE_MINUTES
+    envs:
+      - key: TELEGRAM_TOKEN
+        scope: RUN_TIME
+        type: SECRET
+      - key: RUST_LOG
+        scope: RUN_TIME
+        value: "pregonero=info,nostr_sdk=warn"
+      - key: LITESTREAM_BUCKET
+        scope: RUN_TIME
+        value: "mostro-pregonero"
+      - key: LITESTREAM_PATH
+        scope: RUN_TIME
+        value: "pregonero"
+      - key: LITESTREAM_REGION
+        scope: RUN_TIME
+        value: "nyc3"
+      - key: LITESTREAM_ENDPOINT
+        scope: RUN_TIME
+        value: "nyc3.digitaloceanspaces.com"
+      - key: LITESTREAM_ACCESS_KEY_ID
+        scope: RUN_TIME
+        type: SECRET
+      - key: LITESTREAM_SECRET_ACCESS_KEY
+        scope: RUN_TIME
+        type: SECRET

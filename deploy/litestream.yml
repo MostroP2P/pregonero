@@ -1,0 +1,12 @@
+# Litestream replication of the database to S3-compatible object storage (DO Spaces).
+# Copied to /etc/litestream.yml. Every value comes from the environment; the credentials
+# are read by litestream itself from LITESTREAM_ACCESS_KEY_ID and
+# LITESTREAM_SECRET_ACCESS_KEY, so this file never holds a secret.
+dbs:
+  - path: ${PREGONERO_DB}
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_BUCKET}
+        path: ${LITESTREAM_PATH}
+        endpoint: ${LITESTREAM_ENDPOINT}
+        region: ${LITESTREAM_REGION}
