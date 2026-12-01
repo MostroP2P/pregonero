@@ -1,7 +1,13 @@
-# DigitalOcean App Platform spec. Create with `doctl apps create --spec .do/app.yaml`,
-# update with `doctl apps update <id> --spec .do/app.yaml`. Secrets are not stored here:
-# set TELEGRAM_TOKEN and the Spaces keys in the app after creating it (they stay
-# encrypted in DO).
+# DigitalOcean App Platform spec, used once to create the app:
+#   doctl apps create --spec .do/app.yaml
+# Secrets are not stored here: set TELEGRAM_TOKEN and the Spaces keys in the app after
+# creating it (they stay encrypted in DO).
+#
+# Do not update the app from this file: its SECRET entries have no value, and sending
+# them would not carry the stored ones. To change the app, edit the live spec, which
+# keeps the encrypted EV[...] values:
+#   doctl apps spec get <id> > live.yaml   # edit live.yaml, then:
+#   doctl apps update <id> --spec live.yaml
 name: pregonero
 region: nyc
 
