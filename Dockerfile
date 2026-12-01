@@ -35,7 +35,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --home-dir /data pregonero \
-    && mkdir /data && chown pregonero /data
+    && mkdir -p /data && chown pregonero /data
 
 COPY --from=build /src/target/release/pregonero /usr/local/bin/pregonero
 COPY --from=build /usr/local/bin/litestream /usr/local/bin/litestream
