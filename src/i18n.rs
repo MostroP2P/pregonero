@@ -1,9 +1,12 @@
-//! Every text pregonero shows, in Spanish and English.
+//! Every text pregonero shows, in Spanish, English and Portuguese.
 //!
 //! Two sets: `Ui` for the private conversation with the bot (wizard, menus, notices) and
 //! `Post` for the order messages published in channels, which follow lnp2pBot's wording
-//! (`locales/es.yaml` and `locales/en.yaml` of lnp2pBot/bot). Placeholders are `{name}`
+//! (`locales/es.yaml`, `en.yaml` and `pt.yaml` of lnp2pBot/bot). Placeholders are `{name}`
 //! and are filled with [`fill`].
+//!
+//! Portuguese is Brazilian. lnp2pBot's `rate` reads "Avaliar" (to rate someone) where the
+//! message means the price rate, so it is "Taxa" here.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,13 +14,18 @@ use serde::{Deserialize, Serialize};
 pub enum Lang {
     Es,
     En,
+    Pt,
 }
 
 impl Lang {
+    /// In the order they are offered.
+    pub const ALL: [Lang; 3] = [Lang::Es, Lang::En, Lang::Pt];
+
     pub fn code(self) -> &'static str {
         match self {
             Lang::Es => "es",
             Lang::En => "en",
+            Lang::Pt => "pt",
         }
     }
 
@@ -25,22 +33,27 @@ impl Lang {
         match code {
             "es" => Some(Lang::Es),
             "en" => Some(Lang::En),
+            "pt" => Some(Lang::Pt),
             _ => None,
         }
     }
 
-    /// From Telegram's `language_code` ("es", "es-419", "en-US"…). English otherwise.
+    /// From Telegram's `language_code` ("es", "es-419", "pt-br", "en-US"…). English
+    /// otherwise.
     pub fn guess(language_code: Option<&str>) -> Self {
         match language_code {
             Some(c) if c.starts_with("es") => Lang::Es,
+            Some(c) if c.starts_with("pt") => Lang::Pt,
             _ => Lang::En,
         }
     }
 
+    /// Its own name, with a flag.
     pub fn name(self) -> &'static str {
         match self {
-            Lang::Es => "Español",
-            Lang::En => "English",
+            Lang::Es => "🇪🇸 Español",
+            Lang::En => "🇺🇸 English",
+            Lang::Pt => "🇵🇹 Português",
         }
     }
 
@@ -48,6 +61,7 @@ impl Lang {
         match self {
             Lang::Es => &UI_ES,
             Lang::En => &UI_EN,
+            Lang::Pt => &UI_PT,
         }
     }
 
@@ -55,6 +69,7 @@ impl Lang {
         match self {
             Lang::Es => &POST_ES,
             Lang::En => &POST_EN,
+            Lang::Pt => &POST_PT,
         }
     }
 }
@@ -197,6 +212,26 @@ static POST_EN: Post = Post {
     decimal: '.',
 };
 
+static POST_PT: Post = Post {
+    selling: "Vendendo sats",
+    buying: "Comprando sats",
+    selling_amount: "Vendendo {amount} sats",
+    buying_amount: "Comprando {amount} sats",
+    for_amount: "Por {amount}",
+    receive_by: "Receber pagamento por {methods}",
+    pay_by: "Pagar por {methods}",
+    trades: "Tem {n} negociações de sucesso",
+    age_one: "Usa o Mostro há 1 dia",
+    age_many: "Usa o Mostro há {n} dias",
+    rate_market: "Taxa: mercado",
+    price: "Preço",
+    btn_buy: "Compre satoshis",
+    btn_sell: "Venda satoshis",
+    link_hidden: "(🔗 veja no app)",
+    thousands: '.',
+    decimal: ',',
+};
+
 static UI_ES: Ui = Ui {
     welcome: "¡Hola! Soy Pregonero 🧌\n\n\
         Publico las órdenes de un nodo Mostro en tu canal de Telegram y las borro en cuanto \
@@ -216,7 +251,7 @@ static UI_ES: Ui = Ui {
         /idioma – cambiar el idioma\n\
         /cancelar – cancelar lo que estés haciendo\n\
         /ayuda – esta ayuda",
-    choose_lang: "Elige el idioma · Choose your language",
+    choose_lang: "Elige el idioma · Choose your language · Escolha o idioma",
     lang_set: "Hablaremos en español.",
     btn_new: "➕ Añadir canal",
     btn_list: "📋 Mis canales",
@@ -322,7 +357,7 @@ static UI_EN: Ui = Ui {
         /language – change the language\n\
         /cancel – cancel what you are doing\n\
         /help – this help",
-    choose_lang: "Elige el idioma · Choose your language",
+    choose_lang: "Elige el idioma · Choose your language · Escolha o idioma",
     lang_set: "We'll talk in English.",
     btn_new: "➕ Add channel",
     btn_list: "📋 My channels",
@@ -408,6 +443,112 @@ static UI_EN: Ui = Ui {
     err_use_buttons: "Use the buttons above, or /cancel.",
 };
 
+static UI_PT: Ui = Ui {
+    welcome: "Olá! Eu sou o Pregonero 🧌\n\n\
+        Publico as ordens de um nó Mostro no seu canal do Telegram e as apago assim que \
+        deixam de estar disponíveis.\n\n\
+        O que você quer fazer?",
+    help: "Como funciona\n\n\
+        1. Adicione @{bot} como administrador do seu canal, com as permissões «Publicar \
+        mensagens» e «Apagar mensagens».\n\
+        2. Toque em «Adicionar canal» e siga os passos.\n\
+        3. Pronto: as ordens do nó aparecerão no seu canal e serão apagadas sozinhas quando \
+        forem aceitas, canceladas ou expirarem.\n\n\
+        Se você tirar minhas permissões, paro de publicar, e volto sozinho quando você as \
+        devolver.\n\n\
+        Comandos\n\
+        /nova – adicionar um canal\n\
+        /meus – ver seus canais\n\
+        /ajustes – configurar um canal\n\
+        /idioma – mudar o idioma\n\
+        /cancelar – cancelar o que você estiver fazendo\n\
+        /ajuda – esta ajuda",
+    choose_lang: "Elige el idioma · Choose your language · Escolha o idioma",
+    lang_set: "Vamos conversar em português.",
+    btn_new: "➕ Adicionar canal",
+    btn_list: "📋 Meus canais",
+    btn_help: "❓ Ajuda",
+    btn_lang: "🌐 Idioma",
+    btn_continue: "Continuar ▶️",
+    btn_cancel: "✖️ Cancelar",
+    btn_back: "◀️ Voltar",
+    btn_confirm: "✅ Confirmar",
+    step_prepare: "Passo 1 de 5 · Prepare seu canal\n\n\
+        Adicione @{bot} como administrador do seu canal com estas permissões:\n\
+        • Publicar mensagens\n\
+        • Apagar mensagens\n\n\
+        Quando estiver pronto, toque em «Continuar».",
+    step_channel: "Passo 2 de 5 · Qual canal?\n\n\
+        Envie o @nome ou o link t.me/… dele, ou encaminhe qualquer mensagem do canal \
+        (se for privado, esta é a única forma).",
+    step_node: "Passo 3 de 5 · Qual nó Mostro?\n\n\
+        Escreva o npub do nó cujas ordens você quer publicar.",
+    known_nodes: "Ou escolha um que eu já conheço:",
+    searching_node: "Procurando o nó no Nostr…",
+    node_chosen: "Nó: {node}",
+    step_side: "Passo 4 de 5 · Quais ordens publico em {channel}?",
+    btn_side_all: "Todas",
+    btn_side_sell: "Só vendas",
+    btn_side_buy: "Só compras",
+    side_all: "todas",
+    side_sell: "só vendas",
+    side_buy: "só compras",
+    step_post_lang: "Passo 5 de 5 · Em que idioma saem as mensagens no canal?",
+    summary: "Revise e confirme\n\n\
+        Canal: {channel}\n\
+        Nó: {node}\n\
+        Ordens: {side}\n\
+        Idioma: {lang}",
+    done: "Pronto! {channel} já está vinculado. Publicando as ordens pendentes…",
+    published: "{channel}: {n} ordens publicadas.",
+    cancelled: "Cancelado.",
+    nothing_to_cancel: "Não há nada para cancelar.",
+    list_empty: "Você ainda não tem canais. Use /nova para adicionar um.",
+    list_header: "Seus canais",
+    paused: "pausado, faltam permissões",
+    btn_settings: "⚙️ Ajustes",
+    pick_channel: "Ajustes\n\nQual canal você quer configurar?",
+    btn_settings_of: "📢 {channel}",
+    settings: "Ajustes de {channel}\n\n\
+        Nó: {node}\n\
+        Ordens: {side}\n\
+        Idioma: {lang}\n\n\
+        🔗 Links: {links}\n\
+        São as URLs, @usuários e e-mails que quem cria a ordem escreve, por exemplo nos \
+        métodos de pagamento, e podem levar a golpes.\n\
+        • Permitir: podem ser tocados.\n\
+        • Como texto: podem ser lidos, mas não tocados.\n\
+        • Ocultar: no lugar aparece «veja no app».\n\
+        A mudança vale para as ordens publicadas a partir de agora.",
+    links_allow: "podem ser tocados",
+    links_text: "como texto",
+    links_hide: "ocultos",
+    btn_links_allow: "Permitir",
+    btn_links_text: "Como texto",
+    btn_links_hide: "Ocultar",
+    btn_remove: "🗑 Remover {channel}",
+    confirm_remove: "Remover {channel}? Vou apagar as mensagens de ordens que publiquei lá.",
+    btn_yes_remove: "Sim, remover",
+    removed: "{channel} removido.",
+    notice_paused: "Perdi as permissões em {channel}, então parei de publicar lá. \
+        Quando você as devolver, continuo sozinho.",
+    notice_resumed: "Tenho de novo as permissões em {channel}: continuo publicando.",
+    right_post: "Publicar mensagens",
+    right_delete: "Apagar mensagens",
+    err_channel_input: "Não reconheço esse canal. Envie o @nome ou o link t.me/… dele, ou encaminhe uma mensagem dele.",
+    err_channel_not_found: "Não encontro esse canal. Se for privado, encaminhe uma mensagem dele.",
+    err_not_channel: "Isso não é um canal nem um grupo.",
+    err_user_not_admin: "Você precisa ser administrador de {channel} para vinculá-lo.",
+    err_bot_not_admin: "Não sou administrador de {channel}. Me adicione como administrador e envie de novo.",
+    err_bot_right: "Falta a permissão «{right}» em {channel}. Me dê e envie de novo.",
+    err_already_linked: "{channel} já está vinculado ao Pregonero.",
+    err_bad_npub: "Isso não é um npub válido.",
+    err_node_not_found: "Não encontro esse nó Mostro no Nostr. Confira o npub.",
+    err_not_allowed: "Só um administrador de {channel} pode fazer isso.",
+    err_generic: "Algo deu errado. Tente de novo.",
+    err_use_buttons: "Use os botões acima, ou /cancelar.",
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -421,9 +562,17 @@ mod tests {
     }
 
     #[test]
+    fn every_language_has_a_code() {
+        for lang in Lang::ALL {
+            assert_eq!(Lang::from_code(lang.code()), Some(lang));
+        }
+    }
+
+    #[test]
     fn guess_from_telegram() {
         assert_eq!(Lang::guess(Some("es-419")), Lang::Es);
-        assert_eq!(Lang::guess(Some("pt-BR")), Lang::En);
+        assert_eq!(Lang::guess(Some("pt-br")), Lang::Pt);
+        assert_eq!(Lang::guess(Some("fr")), Lang::En);
         assert_eq!(Lang::guess(None), Lang::En);
     }
 }

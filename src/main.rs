@@ -92,7 +92,9 @@ async fn run() -> Result<()> {
 
     let bot = tg.get_me().await?;
     tracing::info!("bot @{}", bot.username.as_deref().unwrap_or("?"));
-    for (lang, code) in [(i18n::Lang::Es, Some("es")), (i18n::Lang::En, None)] {
+    // English is the default list, for any other language.
+    for lang in i18n::Lang::ALL {
+        let code = (lang != i18n::Lang::En).then(|| lang.code());
         if let Err(e) = tg.set_commands(&commands(lang), code).await {
             tracing::warn!("{e:#}");
         }
@@ -157,6 +159,14 @@ fn commands(lang: i18n::Lang) -> Vec<(&'static str, &'static str)> {
             ("language", "Change the language"),
             ("cancel", "Cancel"),
             ("help", "Help"),
+        ],
+        i18n::Lang::Pt => vec![
+            ("nova", "Adicionar um canal"),
+            ("meus", "Ver seus canais"),
+            ("ajustes", "Configurar um canal"),
+            ("idioma", "Mudar o idioma"),
+            ("cancelar", "Cancelar"),
+            ("ajuda", "Ajuda"),
         ],
     }
 }

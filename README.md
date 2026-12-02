@@ -31,8 +31,8 @@ community can use.
 
 ## The message
 
-Modelled on the one [lnp2pBot](https://github.com/lnp2pBot/bot) used to publish, in Spanish
-or English, chosen per channel:
+Modelled on the one [lnp2pBot](https://github.com/lnp2pBot/bot) used to publish, in Spanish,
+English or Portuguese, chosen per channel:
 
 ```
 ⚡️🍊⚡️🧌 Kmbalache
@@ -64,7 +64,8 @@ or [run your own](#running-your-own-pregonero).
 
 1. Add the bot as an **administrator** of your channel, with the **Post messages** and
    **Delete messages** rights.
-2. Open a private chat with the bot and send `/new` (`/nueva` in Spanish).
+2. Open a private chat with the bot and send `/new` (`/nueva` in Spanish, `/nova` in
+   Portuguese).
 3. Follow the five steps, all with buttons except two answers. Every step has a **Back**
    button that keeps what you already answered:
    1. Get the channel ready (step 1 above).
