@@ -351,6 +351,25 @@ mod tests {
     }
 
     #[test]
+    fn market_range_sell_order_in_portuguese() {
+        let o = market_sell();
+        assert_eq!(
+            message(&o, "Kmbalache", Lang::Pt, Links::Text).text,
+            "⚡️🍊⚡️🧌 Kmbalache\n\
+             Vendendo sats\n\
+             Por 50 - 200 EUR 🇪🇺\n\
+             Receber pagamento por Bizum, SEPA\n\
+             Tem 35 negociações de sucesso\n\
+             Usa o Mostro há 300 dias\n\
+             #SELLEUR\n\
+             Taxa: mercado +2%\n\
+             4.8 ⭐⭐⭐⭐⭐ (35)\n\
+             :abc:"
+        );
+        assert_eq!(button(&o, Lang::Pt), "Compre satoshis");
+    }
+
+    #[test]
     fn fixed_buy_order_without_rating() {
         let o = offer(&[
             &["d", "abc"],

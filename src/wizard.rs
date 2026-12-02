@@ -151,10 +151,10 @@ impl App {
                         self.menu(user.id, lang, Screen::New).await;
                     }
                 }
-                "nueva" | "new" => self.start_wizard(user.id, lang, Screen::New).await,
-                "mis" | "mine" => self.list(user.id, lang, Screen::New).await,
+                "nueva" | "new" | "nova" => self.start_wizard(user.id, lang, Screen::New).await,
+                "mis" | "mine" | "meus" => self.list(user.id, lang, Screen::New).await,
                 "ajustes" | "settings" => self.pick_channel(user.id, lang, Screen::New).await,
-                "ayuda" | "help" => self.help(user.id, lang, Screen::New).await,
+                "ayuda" | "help" | "ajuda" => self.help(user.id, lang, Screen::New).await,
                 "idioma" | "language" => {
                     self.show(
                         user.id,
@@ -376,10 +376,10 @@ impl App {
             Step::PostLang => (
                 t.step_post_lang.to_string(),
                 vec![
-                    vec![
-                        button(Lang::Es.name(), "w:pl:es"),
-                        button(Lang::En.name(), "w:pl:en"),
-                    ],
+                    Lang::ALL
+                        .iter()
+                        .map(|l| button(l.name(), &format!("w:pl:{}", l.code())))
+                        .collect(),
                     nav.clone(),
                 ],
             ),
@@ -1012,10 +1012,12 @@ fn nav_keyboard(t: &Ui) -> Keyboard {
 /// With `back` (the texts of the current language), a row to go back to the menu. The
 /// first time there is no menu to go back to: the language has to be chosen.
 fn lang_keyboard(back: Option<&Ui>) -> Keyboard {
-    let mut keyboard = vec![vec![
-        (Lang::Es.name().to_string(), "lang:es".into()),
-        (Lang::En.name().to_string(), "lang:en".into()),
-    ]];
+    let mut keyboard = vec![
+        Lang::ALL
+            .iter()
+            .map(|l| (l.name().to_string(), format!("lang:{}", l.code())))
+            .collect(),
+    ];
     if let Some(t) = back {
         keyboard.push(back_keyboard(t).remove(0));
     }

@@ -31,8 +31,8 @@ herramienta que cualquier comunidad puede usar.
 
 ## El mensaje
 
-Basado en el que publicaba [lnp2pBot](https://github.com/lnp2pBot/bot), en español o en
-inglés, a elegir para cada canal:
+Basado en el que publicaba [lnp2pBot](https://github.com/lnp2pBot/bot), en español, inglés o
+portugués, a elegir para cada canal:
 
 ```
 ⚡️🍊⚡️🧌 Kmbalache
@@ -65,7 +65,8 @@ cual, o [corre la tuya](#correr-tu-propio-pregonero).
 
 1. Añade el bot como **administrador** de tu canal, con los permisos **Publicar mensajes**
    y **Eliminar mensajes**.
-2. Abre un chat privado con el bot y envía `/nueva` (`/new` en inglés).
+2. Abre un chat privado con el bot y envía `/nueva` (`/new` en inglés, `/nova` en
+   portugués).
 3. Sigue los cinco pasos, todos con botones salvo dos respuestas. Cada paso tiene un botón
    **Atrás** que conserva lo que ya respondiste:
    1. Prepara el canal (el punto 1 de arriba).
