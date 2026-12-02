@@ -60,8 +60,9 @@ Tasa: mercado +2%
 
 ## Para admins de canales
 
-La instancia pública es [@mostropregonerobot](https://t.me/mostropregonerobot): úsala tal
-cual, o [corre la tuya](#correr-tu-propio-pregonero).
+Las instancias públicas son [@mostropregonerobot](https://t.me/mostropregonerobot) y
+[@mostronerobot](https://t.me/mostronerobot): usa cualquiera tal cual, o
+[corre la tuya](#correr-tu-propio-pregonero).
 
 1. Añade el bot como **administrador** de tu canal, con los permisos **Publicar mensajes**
    y **Eliminar mensajes**.

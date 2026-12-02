@@ -59,8 +59,9 @@ Rate: market +2%
 
 ## For channel admins
 
-The public instance is [@mostropregonerobot](https://t.me/mostropregonerobot): use it as is,
-or [run your own](#running-your-own-pregonero).
+The public instances are [@mostropregonerobot](https://t.me/mostropregonerobot) and
+[@mostronerobot](https://t.me/mostronerobot): use either as is, or
+[run your own](#running-your-own-pregonero).
 
 1. Add the bot as an **administrator** of your channel, with the **Post messages** and
    **Delete messages** rights.
