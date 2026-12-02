@@ -5,7 +5,8 @@
 //!
 //! - `relays`: the bootstrap relays, used to find nodes and as a fallback for them.
 //! - `nodes`: Mostro nodes someone has linked, with their name and relays (NIP-65).
-//! - `communities`: one channel linked to one node, with which orders and which language.
+//! - `communities`: one channel linked to one node, with which orders, which language and
+//!   what to do with links written by the orders' makers.
 //! - `users`: the language each person talks to the bot in.
 //! - `published`: which Telegram message announces which order in which channel.
 //!
@@ -57,6 +58,39 @@ impl Side {
     }
 }
 
+/// What a channel does with the links (URLs, domains, @names, emails) that an order's maker
+/// writes, in the payment methods for instance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Links {
+    /// Left as they are: Telegram makes them clickable.
+    Allow,
+    /// Shown as code, which Telegram never turns into a link. The default.
+    Text,
+    /// Replaced by a note pointing to the app.
+    Hide,
+}
+
+impl Links {
+    pub const ALL: [Links; 3] = [Links::Allow, Links::Text, Links::Hide];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Links::Allow => "allow",
+            Links::Text => "text",
+            Links::Hide => "hide",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "allow" => Some(Links::Allow),
+            "text" => Some(Links::Text),
+            "hide" => Some(Links::Hide),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Node {
     /// Hex public key.
@@ -78,6 +112,7 @@ pub struct Community {
     pub created_by: i64,
     /// False while the bot lacks the rights to post or delete in the chat.
     pub active: bool,
+    pub links: Links,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -132,7 +167,8 @@ impl Store {
                  lang       TEXT    NOT NULL,
                  created_by INTEGER NOT NULL,
                  created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-                 active     INTEGER NOT NULL DEFAULT 1
+                 active     INTEGER NOT NULL DEFAULT 1,
+                 links      TEXT    NOT NULL DEFAULT 'text'
              );
              CREATE TABLE IF NOT EXISTS users (
                  id   INTEGER PRIMARY KEY,
@@ -147,6 +183,19 @@ impl Store {
                  PRIMARY KEY (mostro, order_id, chat_id)
              );",
         )?;
+        // Databases created before the column existed get it, with the default for every
+        // channel.
+        let has_links: bool = conn.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('communities') WHERE name = 'links'",
+            [],
+            |r| r.get(0),
+        )?;
+        if !has_links {
+            conn.execute(
+                "ALTER TABLE communities ADD COLUMN links TEXT NOT NULL DEFAULT 'text'",
+                [],
+            )?;
+        }
         Ok(Self { conn })
     }
 
@@ -330,6 +379,14 @@ impl Store {
         Ok(())
     }
 
+    pub fn set_links(&self, id: i64, links: Links) -> Result<()> {
+        self.conn.execute(
+            "UPDATE communities SET links = ?2 WHERE id = ?1",
+            params![id, links.code()],
+        )?;
+        Ok(())
+    }
+
     /// Keeps the stored title in line with the chat's.
     pub fn set_title(&self, id: i64, title: &str) -> Result<()> {
         self.conn.execute(
@@ -447,7 +504,8 @@ impl Store {
 
 fn community_sql(filter: &str) -> String {
     format!(
-        "SELECT id, chat_id, title, node, side, lang, created_by, active FROM communities {filter}"
+        "SELECT id, chat_id, title, node, side, lang, created_by, active, links
+         FROM communities {filter}"
     )
 }
 
@@ -463,6 +521,7 @@ fn community_row(r: &Row) -> rusqlite::Result<Community> {
         lang: Lang::from_code(&lang).unwrap_or(Lang::Es),
         created_by: r.get(6)?,
         active: r.get(7)?,
+        links: Links::from_code(&r.get::<_, String>(8)?).unwrap_or(Links::Text),
     })
 }
 
@@ -597,6 +656,40 @@ pub(crate) mod tests {
 
         s.delete_community(live).unwrap();
         assert_eq!(s.orphaned().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn links_are_text_unless_changed() {
+        let s = Store::in_memory().unwrap();
+        s.upsert_node(&node("n1")).unwrap();
+        let id = s
+            .insert_community(&new_community("-100", "n1", Side::All))
+            .unwrap()
+            .unwrap();
+        assert_eq!(s.community(id).unwrap().unwrap().links, Links::Text);
+        s.set_links(id, Links::Hide).unwrap();
+        assert_eq!(s.community(id).unwrap().unwrap().links, Links::Hide);
+    }
+
+    #[test]
+    fn old_databases_get_links() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE communities (
+                 id INTEGER PRIMARY KEY, chat_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
+                 node TEXT NOT NULL, side TEXT NOT NULL, lang TEXT NOT NULL,
+                 created_by INTEGER NOT NULL, created_at INTEGER NOT NULL DEFAULT 0,
+                 active INTEGER NOT NULL DEFAULT 1
+             );
+             INSERT INTO communities (chat_id, title, node, side, lang, created_by)
+             VALUES ('-100', 'T', 'n1', 'all', 'es', 7);",
+        )
+        .unwrap();
+        let s = Store::init(conn).unwrap();
+        assert_eq!(
+            s.community_by_chat("-100").unwrap().unwrap().links,
+            Links::Text
+        );
     }
 
     #[test]

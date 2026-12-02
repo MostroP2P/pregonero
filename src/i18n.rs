@@ -103,6 +103,16 @@ pub struct Ui {
     pub list_empty: &'static str,
     pub list_header: &'static str,
     pub paused: &'static str,
+    pub btn_settings: &'static str,
+    pub pick_channel: &'static str,
+    pub btn_settings_of: &'static str,
+    pub settings: &'static str,
+    pub links_allow: &'static str,
+    pub links_text: &'static str,
+    pub links_hide: &'static str,
+    pub btn_links_allow: &'static str,
+    pub btn_links_text: &'static str,
+    pub btn_links_hide: &'static str,
     pub btn_remove: &'static str,
     pub confirm_remove: &'static str,
     pub btn_yes_remove: &'static str,
@@ -140,6 +150,8 @@ pub struct Post {
     pub price: &'static str,
     pub btn_buy: &'static str,
     pub btn_sell: &'static str,
+    /// In place of a hidden link.
+    pub link_hidden: &'static str,
     /// Thousands separator and decimal mark.
     pub thousands: char,
     pub decimal: char,
@@ -160,6 +172,7 @@ static POST_ES: Post = Post {
     price: "Precio",
     btn_buy: "Comprar satoshis",
     btn_sell: "Vender satoshis",
+    link_hidden: "(🔗 ver en la app)",
     thousands: '.',
     decimal: ',',
 };
@@ -179,6 +192,7 @@ static POST_EN: Post = Post {
     price: "Price",
     btn_buy: "Buy satoshis",
     btn_sell: "Sell satoshis",
+    link_hidden: "(🔗 see the app)",
     thousands: ',',
     decimal: '.',
 };
@@ -198,6 +212,7 @@ static UI_ES: Ui = Ui {
         Comandos\n\
         /nueva – añadir un canal\n\
         /mis – ver tus canales\n\
+        /ajustes – configurar un canal\n\
         /idioma – cambiar el idioma\n\
         /cancelar – cancelar lo que estés haciendo\n\
         /ayuda – esta ayuda",
@@ -244,6 +259,26 @@ static UI_ES: Ui = Ui {
     list_empty: "Todavía no tienes canales. Usa /nueva para añadir uno.",
     list_header: "Tus canales",
     paused: "pausado, me faltan permisos",
+    btn_settings: "⚙️ Ajustes",
+    pick_channel: "Ajustes\n\n¿Qué canal quieres configurar?",
+    btn_settings_of: "📢 {channel}",
+    settings: "Ajustes de {channel}\n\n\
+        Nodo: {node}\n\
+        Órdenes: {side}\n\
+        Idioma: {lang}\n\n\
+        🔗 Enlaces: {links}\n\
+        Son las URLs, @usuarios y emails que escribe quien crea la orden, por ejemplo en los \
+        métodos de pago, y pueden llevar a estafas.\n\
+        • Permitir: se pueden pulsar.\n\
+        • Como texto: se leen, pero no se pueden pulsar.\n\
+        • Ocultar: en su lugar sale «ver en la app».\n\
+        El cambio vale para las órdenes que se publiquen a partir de ahora.",
+    links_allow: "se pueden pulsar",
+    links_text: "como texto",
+    links_hide: "ocultos",
+    btn_links_allow: "Permitir",
+    btn_links_text: "Como texto",
+    btn_links_hide: "Ocultar",
     btn_remove: "🗑 Quitar {channel}",
     confirm_remove: "¿Quitar {channel}? Borraré los mensajes de órdenes que haya publicado allí.",
     btn_yes_remove: "Sí, quitar",
@@ -283,6 +318,7 @@ static UI_EN: Ui = Ui {
         Commands\n\
         /new – add a channel\n\
         /mine – see your channels\n\
+        /settings – configure a channel\n\
         /language – change the language\n\
         /cancel – cancel what you are doing\n\
         /help – this help",
@@ -329,6 +365,26 @@ static UI_EN: Ui = Ui {
     list_empty: "You have no channels yet. Use /new to add one.",
     list_header: "Your channels",
     paused: "paused, I'm missing rights",
+    btn_settings: "⚙️ Settings",
+    pick_channel: "Settings\n\nWhich channel do you want to configure?",
+    btn_settings_of: "📢 {channel}",
+    settings: "Settings for {channel}\n\n\
+        Node: {node}\n\
+        Orders: {side}\n\
+        Language: {lang}\n\n\
+        🔗 Links: {links}\n\
+        These are the URLs, @usernames and emails the order's maker writes, in the payment \
+        methods for instance, and they can lead to scams.\n\
+        • Allow: they can be tapped.\n\
+        • As text: they can be read but not tapped.\n\
+        • Hide: \"see the app\" is shown instead.\n\
+        The change applies to orders published from now on.",
+    links_allow: "can be tapped",
+    links_text: "as text",
+    links_hide: "hidden",
+    btn_links_allow: "Allow",
+    btn_links_text: "As text",
+    btn_links_hide: "Hide",
     btn_remove: "🗑 Remove {channel}",
     confirm_remove: "Remove {channel}? I'll delete the order messages I posted there.",
     btn_yes_remove: "Yes, remove",

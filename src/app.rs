@@ -360,12 +360,18 @@ async fn announce(
     community: &Community,
 ) -> bool {
     let link = offer.link(web_app, &node.pubkey, &node.relays);
-    let text = format::message(offer, &display_name(node, Some(offer)), community.lang);
+    let message = format::message(
+        offer,
+        &display_name(node, Some(offer)),
+        community.lang,
+        community.links,
+    );
 
     match tg
         .post(
             &community.chat_id,
-            &text,
+            &message.text,
+            &message.code,
             format::button(offer, community.lang),
             &link,
         )
@@ -413,7 +419,7 @@ mod tests {
     use super::*;
     use crate::i18n::Lang;
     use crate::offer::tests::offer;
-    use crate::store::Side;
+    use crate::store::{Links, Side};
 
     fn community(chat_id: &str, side: Side) -> Community {
         Community {
@@ -425,6 +431,7 @@ mod tests {
             lang: Lang::Es,
             created_by: 1,
             active: true,
+            links: Links::Text,
         }
     }
 

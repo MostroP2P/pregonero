@@ -145,6 +145,7 @@ fn commands(lang: i18n::Lang) -> Vec<(&'static str, &'static str)> {
         i18n::Lang::Es => vec![
             ("nueva", "Añadir un canal"),
             ("mis", "Ver tus canales"),
+            ("ajustes", "Configurar un canal"),
             ("idioma", "Cambiar el idioma"),
             ("cancelar", "Cancelar"),
             ("ayuda", "Ayuda"),
@@ -152,6 +153,7 @@ fn commands(lang: i18n::Lang) -> Vec<(&'static str, &'static str)> {
         i18n::Lang::En => vec![
             ("new", "Add a channel"),
             ("mine", "See your channels"),
+            ("settings", "Configure a channel"),
             ("language", "Change the language"),
             ("cancel", "Cancel"),
             ("help", "Help"),

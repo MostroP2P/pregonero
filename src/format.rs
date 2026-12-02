@@ -4,6 +4,12 @@
 //! The text speaks as the maker ("Vendiendo sats") and the button as the taker ("Comprar
 //! satoshis"). Plain text means nothing coming from the event has to be escaped.
 //!
+//! Plain text is still turned into links by Telegram: a URL, a bare domain, an `@name` or
+//! an email written by the maker (in the payment methods, say) becomes clickable in the
+//! channel. Each channel chooses what happens to them ([`Links`]). Shown as text, they go
+//! inside code spans, which Telegram never turns into links. The order id always does: some
+//! of its digit groups would otherwise be read as a phone number.
+//!
 //! "Tiene N operaciones exitosas" uses the number of reviews: Mostro publishes no count of
 //! completed trades, and a review can only be left once a trade has finished. Rating is
 //! optional, so the figure may fall short but never overstates.
@@ -11,16 +17,36 @@
 use mostro_core::order::Kind as OrderKind;
 
 use crate::i18n::{Lang, Post, fill};
+use std::ops::Range;
+
 use crate::offer::{FiatAmount, Offer, Rating};
+use crate::store::Links;
 
 const HEADER: &str = "⚡️🍊⚡️🧌";
 
+/// A channel message: its text and the spans shown as code, as `(offset, length)` in
+/// UTF-16 code units, which is how Telegram counts.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Message {
+    pub text: String,
+    pub code: Vec<(usize, usize)>,
+}
+
 /// `node` is the name shown next to the header, so readers always see which node the order
-/// comes from.
-pub fn message(offer: &Offer, node: &str, lang: Lang) -> String {
+/// comes from. `links` says what to do with links in every text that comes from the event.
+pub fn message(offer: &Offer, node: &str, lang: Lang, links: Links) -> Message {
     let t = lang.post();
     let sell = offer.kind == OrderKind::Sell;
-    let mut lines = vec![format!("{HEADER} {node}")];
+    // Anything but `Allow` also keeps each text on one line, so a line break in it cannot
+    // fake a line of the message.
+    let clean = |text: &str| match links {
+        Links::Allow => text.to_string(),
+        Links::Text => text.split_whitespace().collect::<Vec<_>>().join(" "),
+        Links::Hide => without_links(text, t.link_hidden),
+    };
+    let fiat = |raw: &str| clean(&fiat(raw, t));
+    let fiat_code = clean(&offer.fiat_code);
+    let mut lines = vec![format!("{HEADER} {}", clean(node)).trim_end().to_string()];
 
     lines.push(if offer.sats > 0 {
         let amount = thousands(offer.sats, t);
@@ -38,18 +64,24 @@ pub fn message(offer: &Offer, node: &str, lang: Lang) -> String {
     });
 
     let amount = match &offer.fiat_amount {
-        FiatAmount::Fixed(a) => fiat(a, t),
-        FiatAmount::Range(min, max) => format!("{} - {}", fiat(min, t), fiat(max, t)),
+        FiatAmount::Fixed(a) => fiat(a),
+        FiatAmount::Range(min, max) => format!("{} - {}", fiat(min), fiat(max)),
     };
-    let flag = flag(&offer.fiat_code)
+    let flag = flag(&fiat_code)
         .map(|f| format!(" {f}"))
         .unwrap_or_default();
-    let amount = format!("{amount} {}{flag}", offer.fiat_code);
+    let amount = format!("{amount} {fiat_code}{flag}");
     lines.push(fill(t.for_amount, &[("amount", &amount)]));
 
-    if !offer.payment_methods.is_empty() {
+    let methods: Vec<String> = offer
+        .payment_methods
+        .iter()
+        .map(|m| clean(m))
+        .filter(|m| !m.is_empty())
+        .collect();
+    if !methods.is_empty() {
         // On a sell order the maker is the one receiving the fiat.
-        let methods = offer.payment_methods.join(", ");
+        let methods = methods.join(", ");
         lines.push(fill(
             if sell { t.receive_by } else { t.pay_by },
             &[("methods", &methods)],
@@ -66,7 +98,7 @@ pub fn message(offer: &Offer, node: &str, lang: Lang) -> String {
     }
 
     let side = if sell { "SELL" } else { "BUY" };
-    lines.push(format!("#{side}{}", offer.fiat_code));
+    lines.push(format!("#{side}{fiat_code}"));
 
     lines.push(price(offer, t));
 
@@ -76,7 +108,25 @@ pub fn message(offer: &Offer, node: &str, lang: Lang) -> String {
 
     lines.push(format!(":{}:", offer.order_id));
 
-    lines.join("\n")
+    let text = lines.join("\n");
+    // The id sits between the final colons.
+    let id_start = text.len() - 1 - offer.order_id.len();
+    let mut code: Vec<Range<usize>> = match links {
+        Links::Text => link_ranges(&text[..id_start]),
+        Links::Allow | Links::Hide => Vec::new(),
+    };
+    code.push(id_start..text.len() - 1);
+    let code = code
+        .into_iter()
+        .filter(|r| !r.is_empty())
+        .map(|r| {
+            (
+                text[..r.start].encode_utf16().count(),
+                text[r].encode_utf16().count(),
+            )
+        })
+        .collect();
+    Message { text, code }
 }
 
 pub fn button(offer: &Offer, lang: Lang) -> &'static str {
@@ -84,6 +134,72 @@ pub fn button(offer: &Offer, lang: Lang) -> &'static str {
         OrderKind::Sell => lang.post().btn_buy,
         OrderKind::Buy => lang.post().btn_sell,
     }
+}
+
+/// `text` with each run of words Telegram would turn into a link replaced by `note`.
+fn without_links(text: &str, note: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    for word in text.split_whitespace() {
+        if link_in(word).is_none() {
+            out.push(word);
+        } else if out.last() != Some(&note) {
+            out.push(note);
+        }
+    }
+    out.join(" ")
+}
+
+/// Byte ranges of the links in `text`.
+fn link_ranges(text: &str) -> Vec<Range<usize>> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for (i, c) in text.char_indices().chain([(text.len(), ' ')]) {
+        match (c.is_whitespace(), start) {
+            (false, None) => start = Some(i),
+            (true, Some(s)) => {
+                if let Some(r) = link_in(&text[s..i]) {
+                    out.push(s + r.start..s + r.end);
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Where the link is inside `word`, without the punctuation around it, if the word is a
+/// URL, a bare domain (`t.me/x`, `example.com`), an `@name` or an email. It errs on the
+/// side of catching too much: a payment method like "Banco.Nacion" counts too.
+fn link_in(word: &str) -> Option<Range<usize>> {
+    let keep = |c: char| c.is_alphanumeric() || matches!(c, '@' | '/' | '-' | '_');
+    let start = word.find(keep)?;
+    let end = word
+        .char_indices()
+        .rev()
+        .find(|&(_, c)| keep(c))
+        .map(|(i, c)| i + c.len_utf8())?;
+    let core = &word[start..end];
+    let lower = core.to_lowercase();
+
+    let is_link = lower.contains("://")
+        || lower.starts_with("www.")
+        || lower.starts_with("tg:")
+        || core
+            .split_once('@')
+            .is_some_and(|(_, after)| after.chars().any(char::is_alphanumeric))
+        || {
+            let host = lower.split(['/', '?', '#', ':']).next().unwrap_or("");
+            let labels: Vec<&str> = host.split('.').collect();
+            let tld = labels.last().copied().unwrap_or("");
+            labels.len() >= 2
+                && labels
+                    .iter()
+                    .all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'))
+                && tld.chars().count() >= 2
+                && tld.chars().all(char::is_alphabetic)
+        };
+    is_link.then_some(start..end)
 }
 
 /// "Precio: …" for a fixed order (sats set, no premium), "Tasa: …" for a market one.
@@ -200,7 +316,7 @@ mod tests {
     fn market_range_sell_order_in_spanish() {
         let o = market_sell();
         assert_eq!(
-            message(&o, "Kmbalache", Lang::Es),
+            message(&o, "Kmbalache", Lang::Es, Links::Text).text,
             "⚡️🍊⚡️🧌 Kmbalache\n\
              Vendiendo sats\n\
              Por 50 - 200 EUR 🇪🇺\n\
@@ -219,7 +335,7 @@ mod tests {
     fn market_range_sell_order_in_english() {
         let o = market_sell();
         assert_eq!(
-            message(&o, "Kmbalache", Lang::En),
+            message(&o, "Kmbalache", Lang::En, Links::Text).text,
             "⚡️🍊⚡️🧌 Kmbalache\n\
              Selling sats\n\
              For 50 - 200 EUR 🇪🇺\n\
@@ -247,7 +363,7 @@ mod tests {
             &["premium", "0"],
         ]);
         assert_eq!(
-            message(&o, "N", Lang::Es),
+            message(&o, "N", Lang::Es, Links::Text).text,
             "⚡️🍊⚡️🧌 N\n\
              Comprando 100.000 sats\n\
              Por 92.300 ARS 🇦🇷\n\
@@ -256,7 +372,11 @@ mod tests {
              Precio: 92.300.000\n\
              :abc:"
         );
-        assert!(message(&o, "N", Lang::En).contains("Price: 92,300,000"));
+        assert!(
+            message(&o, "N", Lang::En, Links::Text)
+                .text
+                .contains("Price: 92,300,000")
+        );
         assert_eq!(button(&o, Lang::Es), "Vender satoshis");
     }
 
@@ -286,6 +406,132 @@ mod tests {
         assert_eq!(stars(&r(0.0, 0)), None);
     }
 
+    fn with_links() -> Offer {
+        offer(&[
+            &["d", "abc"],
+            &["k", "sell"],
+            &["f", "EUR"],
+            &["fa", "50"],
+            &[
+                "pm",
+                "Bizum",
+                "Pay at https://evil.example/x",
+                "t.me/scam",
+                "SEPA\nFake line",
+            ],
+            &[
+                "pm",
+                "write to @support_bot",
+                "me@mail.example",
+                "(evil.com)",
+            ],
+        ])
+    }
+
+    /// The texts of `m`'s code spans.
+    fn code_of(m: &Message) -> Vec<String> {
+        let units: Vec<u16> = m.text.encode_utf16().collect();
+        m.code
+            .iter()
+            .map(|&(o, l)| String::from_utf16(&units[o..o + l]).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn links_as_text_are_code() {
+        let m = message(&with_links(), "N", Lang::Es, Links::Text);
+        assert!(
+            m.text.contains(
+                "Recibo pago por Bizum, Pay at https://evil.example/x, t.me/scam, SEPA Fake line, \
+                 write to @support_bot, me@mail.example, (evil.com)\n"
+            ),
+            "{}",
+            m.text
+        );
+        assert_eq!(
+            code_of(&m),
+            [
+                "https://evil.example/x",
+                "t.me/scam",
+                "@support_bot",
+                "me@mail.example",
+                "evil.com",
+                "abc"
+            ]
+        );
+    }
+
+    #[test]
+    fn hidden_links_point_to_the_app() {
+        let m = message(&with_links(), "N", Lang::Es, Links::Hide);
+        assert!(
+            m.text.contains(
+                "Recibo pago por Bizum, Pay at (🔗 ver en la app), (🔗 ver en la app), \
+                 SEPA Fake line, write to (🔗 ver en la app), (🔗 ver en la app), \
+                 (🔗 ver en la app)\n"
+            ),
+            "{}",
+            m.text
+        );
+        assert_eq!(code_of(&m), ["abc"]);
+    }
+
+    #[test]
+    fn allowed_links_stay() {
+        let m = message(&with_links(), "N", Lang::Es, Links::Allow);
+        assert!(
+            m.text.contains("https://evil.example/x, t.me/scam"),
+            "{}",
+            m.text
+        );
+        assert!(m.text.contains("SEPA\nFake line"), "{}", m.text);
+        assert_eq!(code_of(&m), ["abc"]);
+    }
+
+    #[test]
+    fn the_id_is_always_code() {
+        // An emoji before it counts twice in UTF-16.
+        let o = offer(&[
+            &["d", "76a13eee-8392-4505-ab42-745ec0c5eb6f"],
+            &["k", "buy"],
+            &["f", "USD"],
+            &["fa", "1"],
+        ]);
+        let m = message(&o, "Kmbalache 🇨🇺", Lang::Es, Links::Text);
+        assert_eq!(code_of(&m), ["76a13eee-8392-4505-ab42-745ec0c5eb6f"]);
+    }
+
+    #[test]
+    fn what_is_a_link() {
+        for link in [
+            "https://a.example",
+            "HTTP://A.EXAMPLE",
+            "www.example.com",
+            "example.com",
+            "t.me/x",
+            "@name",
+            "a@b.example",
+            "tg://resolve?domain=x",
+            "пример.рф",
+            "evil.com,",
+        ] {
+            assert!(link_in(link).is_some(), "{link}");
+        }
+        for word in [
+            "Bizum",
+            "4.8",
+            "1.234.567",
+            "S.A.",
+            "U.S.A",
+            "@",
+            "+2%",
+            "#SELLEUR",
+            "50",
+        ] {
+            assert!(link_in(word).is_none(), "{word}");
+        }
+    }
+
     #[test]
     fn negative_premium() {
         let o = offer(&[
@@ -295,6 +541,10 @@ mod tests {
             &["fa", "10"],
             &["premium", "-1.5"],
         ]);
-        assert!(message(&o, "N", Lang::Es).contains("Tasa: mercado -1,5%"));
+        assert!(
+            message(&o, "N", Lang::Es, Links::Text)
+                .text
+                .contains("Tasa: mercado -1,5%")
+        );
     }
 }

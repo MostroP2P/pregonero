@@ -1,5 +1,6 @@
 //! The private conversation with the bot: menu, the five-step wizard that links a channel
-//! to a Mostro node, the list of one's channels, and the bot's own rights in each channel.
+//! to a Mostro node, the list of one's channels and their settings, and the bot's own
+//! rights in each channel.
 //!
 //! Who may do what is always checked against Telegram at the moment of acting, never
 //! remembered: being an administrator of the channel *now* is what allows linking or
@@ -14,7 +15,7 @@ use nostr_sdk::prelude::*;
 use crate::app::{App, FETCH_TIMEOUT, display_name, retire, short_npub};
 use crate::i18n::{Lang, Ui, fill};
 use crate::nostr::discover_node;
-use crate::store::{NewCommunity, Node, Side};
+use crate::store::{Links, NewCommunity, Node, Side};
 use crate::telegram::{
     CallbackQuery, Chat, ChatMember, ChatMemberUpdated, Keyboard, Message, Photo, Update, User,
 };
@@ -152,6 +153,7 @@ impl App {
                 }
                 "nueva" | "new" => self.start_wizard(user.id, lang, Screen::New).await,
                 "mis" | "mine" => self.list(user.id, lang, Screen::New).await,
+                "ajustes" | "settings" => self.pick_channel(user.id, lang, Screen::New).await,
                 "ayuda" | "help" => self.help(user.id, lang, Screen::New).await,
                 "idioma" | "language" => {
                     self.show(
@@ -203,8 +205,10 @@ impl App {
 
         let lang = self.lang_of(&user);
         match data {
+            "menu:main" => self.menu(user.id, lang, screen).await,
             "menu:new" => self.start_wizard(user.id, lang, screen).await,
             "menu:list" => self.list(user.id, lang, screen).await,
+            "menu:settings" => self.pick_channel(user.id, lang, screen).await,
             "menu:help" => self.help(user.id, lang, screen).await,
             "menu:lang" => {
                 self.show(
@@ -227,6 +231,14 @@ impl App {
                 } else if let Some(post_lang) = data.strip_prefix("w:pl:").and_then(Lang::from_code)
                 {
                     self.on_post_lang(user.id, lang, post_lang, screen).await;
+                } else if let Some(id) = data.strip_prefix("c:set:").and_then(|s| s.parse().ok()) {
+                    self.settings(&user, lang, id, screen).await;
+                } else if let Some((id, links)) = data
+                    .strip_prefix("c:links:")
+                    .and_then(|s| s.split_once(':'))
+                    .and_then(|(id, l)| Some((id.parse().ok()?, Links::from_code(l)?)))
+                {
+                    self.set_links(&user, lang, id, links, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:rm:").and_then(|s| s.parse().ok()) {
                     self.ask_remove(&user, lang, id, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:rmok:").and_then(|s| s.parse().ok()) {
@@ -593,6 +605,107 @@ impl App {
         }
     }
 
+    // --- settings, channel by channel ---------------------------------------------------
+
+    /// First the channel, then what to change in it.
+    async fn pick_channel(&self, user: i64, lang: Lang, screen: Screen) {
+        let t = lang.ui();
+        let communities = self.store.communities_created_by(user).unwrap_or_default();
+        if communities.is_empty() {
+            self.show(user, screen, t.list_empty, Some(&menu_keyboard(t)))
+                .await;
+            return;
+        }
+        let mut keyboard: Keyboard = communities
+            .iter()
+            .map(|c| {
+                vec![(
+                    fill(t.btn_settings_of, &[("channel", &c.title)]),
+                    format!("c:set:{}", c.id),
+                )]
+            })
+            .collect();
+        keyboard.push(vec![(t.btn_back.to_string(), "menu:main".into())]);
+        self.show(user, screen, t.pick_channel, Some(&keyboard))
+            .await;
+    }
+
+    async fn settings(&self, user: &User, lang: Lang, id: i64, screen: Screen) {
+        let t = lang.ui();
+        let Ok(Some(c)) = self.store.community(id) else {
+            return;
+        };
+        if !self.may_manage(&c.chat_id, c.created_by, user.id).await {
+            self.show(
+                user.id,
+                screen,
+                &fill(t.err_not_allowed, &[("channel", &c.title)]),
+                None,
+            )
+            .await;
+            return;
+        }
+        let node = self.store.node(&c.node).ok().flatten();
+        let node = node
+            .map(|n| display_name(&n, None))
+            .unwrap_or_else(|| short_npub(&c.node));
+        let text = fill(
+            t.settings,
+            &[
+                ("channel", &c.title),
+                ("node", &node),
+                ("side", side_name(t, c.side)),
+                ("lang", c.lang.name()),
+                ("links", links_name(t, c.links)),
+            ],
+        );
+        // One button per choice, the current one ticked.
+        let links = Links::ALL
+            .iter()
+            .map(|&l| {
+                let name = links_button(t, l);
+                let label = if l == c.links {
+                    format!("✅ {name}")
+                } else {
+                    name.to_string()
+                };
+                (label, format!("c:links:{id}:{}", l.code()))
+            })
+            .collect();
+        let keyboard = vec![
+            links,
+            vec![(t.btn_back.to_string(), "menu:settings".to_string())],
+        ];
+        self.show(user.id, screen, &text, Some(&keyboard)).await;
+    }
+
+    async fn set_links(&self, user: &User, lang: Lang, id: i64, links: Links, screen: Screen) {
+        let t = lang.ui();
+        let Ok(Some(c)) = self.store.community(id) else {
+            return;
+        };
+        if !self.may_manage(&c.chat_id, c.created_by, user.id).await {
+            self.show(
+                user.id,
+                screen,
+                &fill(t.err_not_allowed, &[("channel", &c.title)]),
+                None,
+            )
+            .await;
+            return;
+        }
+        if c.links == links {
+            return;
+        }
+        if let Err(e) = self.store.set_links(id, links) {
+            tracing::error!("store: {e:#}");
+            self.show(user.id, screen, t.err_generic, None).await;
+            return;
+        }
+        tracing::info!("{}: links {} by user {}", c.title, links.code(), user.id);
+        self.settings(user, lang, id, screen).await;
+    }
+
     // --- removing a channel -------------------------------------------------------------
 
     async fn ask_remove(&self, user: &User, lang: Lang, id: i64, screen: Screen) {
@@ -856,10 +969,27 @@ fn side_name(t: &Ui, side: Side) -> &'static str {
     }
 }
 
+fn links_name(t: &Ui, links: Links) -> &'static str {
+    match links {
+        Links::Allow => t.links_allow,
+        Links::Text => t.links_text,
+        Links::Hide => t.links_hide,
+    }
+}
+
+fn links_button(t: &Ui, links: Links) -> &'static str {
+    match links {
+        Links::Allow => t.btn_links_allow,
+        Links::Text => t.btn_links_text,
+        Links::Hide => t.btn_links_hide,
+    }
+}
+
 fn menu_keyboard(t: &Ui) -> Keyboard {
     vec![
         vec![(t.btn_new.to_string(), "menu:new".into())],
         vec![(t.btn_list.to_string(), "menu:list".into())],
+        vec![(t.btn_settings.to_string(), "menu:settings".into())],
         vec![
             (t.btn_help.to_string(), "menu:help".into()),
             (t.btn_lang.to_string(), "menu:lang".into()),
