@@ -144,7 +144,7 @@ impl App {
                             user.id,
                             Screen::New,
                             lang.ui().choose_lang,
-                            Some(&lang_keyboard()),
+                            Some(&lang_keyboard(None)),
                         )
                         .await;
                     } else {
@@ -160,7 +160,7 @@ impl App {
                         user.id,
                         Screen::New,
                         lang.ui().choose_lang,
-                        Some(&lang_keyboard()),
+                        Some(&lang_keyboard(Some(lang.ui()))),
                     )
                     .await
                 }
@@ -215,7 +215,7 @@ impl App {
                     user.id,
                     screen,
                     lang.ui().choose_lang,
-                    Some(&lang_keyboard()),
+                    Some(&lang_keyboard(Some(lang.ui()))),
                 )
                 .await
             }
@@ -262,7 +262,7 @@ impl App {
 
     async fn help(&self, user: i64, lang: Lang, screen: Screen) {
         let text = fill(lang.ui().help, &[("bot", &self.bot_name())]);
-        self.show(user, screen, &text, Some(&menu_keyboard(lang.ui())))
+        self.show(user, screen, &text, Some(&back_keyboard(lang.ui())))
             .await;
     }
 
@@ -307,6 +307,7 @@ impl App {
             )]);
         }
         keyboard.push(vec![(t.btn_new.to_string(), "menu:new".into())]);
+        keyboard.extend(back_keyboard(t));
         self.show(user, screen, &text, Some(&keyboard)).await;
     }
 
@@ -625,7 +626,7 @@ impl App {
                 )]
             })
             .collect();
-        keyboard.push(vec![(t.btn_back.to_string(), "menu:main".into())]);
+        keyboard.extend(back_keyboard(t));
         self.show(user, screen, t.pick_channel, Some(&keyboard))
             .await;
     }
@@ -1008,11 +1009,21 @@ fn nav_keyboard(t: &Ui) -> Keyboard {
     ]]
 }
 
-fn lang_keyboard() -> Keyboard {
-    vec![vec![
+/// With `back` (the texts of the current language), a row to go back to the menu. The
+/// first time there is no menu to go back to: the language has to be chosen.
+fn lang_keyboard(back: Option<&Ui>) -> Keyboard {
+    let mut keyboard = vec![vec![
         (Lang::Es.name().to_string(), "lang:es".into()),
         (Lang::En.name().to_string(), "lang:en".into()),
-    ]]
+    ]];
+    if let Some(t) = back {
+        keyboard.push(back_keyboard(t).remove(0));
+    }
+    keyboard
+}
+
+fn back_keyboard(t: &Ui) -> Keyboard {
+    vec![vec![(t.btn_back.to_string(), "menu:main".into())]]
 }
 
 #[cfg(test)]
