@@ -79,6 +79,19 @@ cual, o [corre la tuya](#correr-tu-propio-pregonero).
 `/mis` (`/mine`) muestra tus canales y te deja quitar uno; con él se borran sus mensajes de
 órdenes.
 
+**⚙️ Ajustes** en el menú (`/ajustes`, `/settings`) pregunta qué canal y muestra lo que se
+puede cambiar en él:
+
+- **Enlaces**: qué hacer con las URLs, dominios, @usuarios y emails que escriba quien crea
+  la orden, por ejemplo en los métodos de pago, para que nadie use el canal para difundir
+  enlaces maliciosos. **Permitir** los deja pulsables; **Como texto** (por defecto) los
+  muestra como código, que se lee y se copia pero no se pulsa; **Ocultar** pone
+  «(🔗 ver en la app)» en su lugar. Vale para las órdenes que se publiquen a partir de
+  entonces.
+
+El id de la orden, al final de cada mensaje, sale siempre como código, para que Telegram no
+confunda sus cifras con un número de teléfono.
+
 La primera vez que inicias el bot, se presenta con su logo y te pregunta el idioma.
 
 Si le quitas los permisos al bot, deja de publicar en ese canal, y sigue solo en cuanto se

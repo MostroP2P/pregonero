@@ -151,18 +151,25 @@ impl Telegram {
 
     // --- channel posts ------------------------------------------------------------------
 
-    /// Posts an order and returns the message id, needed to delete it later.
+    /// Posts an order and returns the message id, needed to delete it later. `code` are the
+    /// `(offset, length)` spans, in UTF-16 code units, shown as code.
     pub async fn post(
         &mut self,
         chat_id: &str,
         text: &str,
+        code: &[(usize, usize)],
         button: &str,
         url: &str,
     ) -> Result<i64> {
         self.throttle().await;
+        let entities: Vec<Value> = code
+            .iter()
+            .map(|(offset, length)| json!({ "type": "code", "offset": offset, "length": length }))
+            .collect();
         let body = json!({
             "chat_id": chat_id,
             "text": text,
+            "entities": entities,
             "link_preview_options": { "is_disabled": true },
             "reply_markup": { "inline_keyboard": [[{ "text": button, "url": url }]] },
         });

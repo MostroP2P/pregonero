@@ -78,6 +78,18 @@ or [run your own](#running-your-own-pregonero).
 `/mine` (`/mis`) lists your channels and lets you remove one; its order messages are
 deleted with it.
 
+**⚙️ Settings** in the menu (`/settings`, `/ajustes`) asks which channel, then shows what can
+be changed in it:
+
+- **Links**: what to do with the URLs, domains, @usernames and emails that the order's
+  maker writes, for instance in the payment methods, so nobody can use the channel to
+  spread malicious links. **Allow** leaves them clickable; **As text** (the default) shows
+  them as code, which can be read and copied but not tapped; **Hide** puts "(🔗 see the
+  app)" in their place. It applies to orders published from then on.
+
+The order id at the end of every message is always shown as code, so Telegram does not
+mistake its digits for a phone number.
+
 The first time you start the bot it introduces itself with its logo and asks for your
 language.
 
