@@ -89,6 +89,15 @@ puede cambiar en él:
   muestra como código, que se lee y se copia pero no se pulsa; **Ocultar** pone
   «(🔗 ver en la app)» en su lugar. Vale para las órdenes que se publiquen a partir de
   entonces.
+- **Directorio** (oculto por defecto): **Visible** pone el canal en **🌍 Comunidades**, con
+  su nodo y el @usuario de quien lo añadió. El canal tiene que ser público y esa persona
+  necesita un nombre de usuario en Telegram.
+
+**🌍 Comunidades** en el menú (`/comunidades`, `/communities`), abierto a cualquiera,
+muestra los canales visibles por orden de llegada: nodo, canal, admin y npub. Un canal sale
+solo de la lista mientras sea privado, su admin no tenga nombre de usuario o haya dejado de
+ser admin, o el bot no tenga permisos, y vuelve cuando se arregla. Pregonero no verifica
+estas comunidades: comprueba el npub del nodo antes de operar.
 
 El id de la orden, al final de cada mensaje, sale siempre como código, para que Telegram no
 confunda sus cifras con un número de teléfono.

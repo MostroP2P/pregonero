@@ -1,6 +1,6 @@
 //! The private conversation with the bot: menu, the five-step wizard that links a channel
-//! to a Mostro node, the list of one's channels and their settings, and the bot's own
-//! rights in each channel.
+//! to a Mostro node, the list of one's channels and their settings, the directory of
+//! communities, and the bot's own rights in each channel.
 //!
 //! Who may do what is always checked against Telegram at the moment of acting, never
 //! remembered: being an administrator of the channel *now* is what allows linking or
@@ -11,18 +11,78 @@
 //! and delete is never linked, and one where it loses them is paused until they return.
 
 use nostr_sdk::prelude::*;
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 
-use crate::app::{App, FETCH_TIMEOUT, display_name, retire, short_npub};
+use crate::app::{App, FETCH_TIMEOUT, display_name, retire, short_npub, usernames};
 use crate::i18n::{Lang, Ui, fill};
 use crate::nostr::discover_node;
-use crate::store::{Links, NewCommunity, Node, Side};
+use crate::store::{Community, Links, NewCommunity, Node, Side};
 use crate::telegram::{
-    CallbackQuery, Chat, ChatMember, ChatMemberUpdated, Keyboard, Message, Photo, Update, User,
+    CallbackQuery, Chat, ChatMember, ChatMemberUpdated, Entity, Keyboard, Message, Photo, Style,
+    Update, User,
 };
 
 /// Shown the first time someone starts the bot. In the binary, so it does not depend on
 /// where the program runs from.
 const LOGO: &[u8] = include_bytes!("../logo/pregonero-start.jpg");
+
+/// Channels per page of the directory. Each takes four lines on a phone; five keeps a
+/// page readable without much scrolling, and far under Telegram's 4096 characters.
+const DIRECTORY_PAGE: usize = 5;
+
+/// Where a node's npub opens, to inspect the events it publishes.
+const INSPECT: &str = "https://nostrinspect.com/";
+/// Relays handed to the inspector. It needs at least one; a few keep the link short.
+const INSPECT_RELAYS: usize = 3;
+
+/// A text built piece by piece, with some pieces shown as code or as links.
+struct Rich {
+    text: String,
+    spans: Vec<Entity>,
+}
+
+impl Rich {
+    fn new(text: &str) -> Self {
+        Self {
+            text: text.to_string(),
+            spans: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, piece: &str) {
+        self.text.push_str(piece);
+    }
+
+    fn push_styled(&mut self, piece: &str, style: Style) {
+        let offset = self.text.encode_utf16().count();
+        self.spans
+            .push((offset, piece.encode_utf16().count(), style));
+        self.text.push_str(piece);
+    }
+
+    /// A node's full npub, which a tap copies, and under it a link to inspect it on
+    /// `relays`.
+    fn push_node(&mut self, hex: &str, relays: &[String], t: &Ui) {
+        let npub = PublicKey::from_hex(hex)
+            .ok()
+            .and_then(|pk| pk.to_bech32().ok())
+            .unwrap_or_else(|| hex.to_string());
+        self.push_styled(&npub, Style::Code);
+        self.push("\n");
+        self.push_styled(t.inspect, Style::Link(inspect_url(&npub, relays)));
+    }
+}
+
+/// The inspector, asking `relays` for what `npub` publishes. Each relay is encoded on its
+/// own and the commas between them are left as they are, as the inspector writes them.
+fn inspect_url(npub: &str, relays: &[String]) -> String {
+    let relays: Vec<String> = relays
+        .iter()
+        .take(INSPECT_RELAYS)
+        .map(|r| utf8_percent_encode(r, NON_ALPHANUMERIC).to_string())
+        .collect();
+    format!("{INSPECT}?relays={}&authors={npub}", relays.join(","))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -116,9 +176,23 @@ impl App {
     }
 
     async fn show(&self, user: i64, screen: Screen, text: &str, keyboard: Option<&Keyboard>) {
+        self.show_rich(user, screen, &Rich::new(text), keyboard)
+            .await;
+    }
+
+    async fn show_rich(&self, user: i64, screen: Screen, text: &Rich, keyboard: Option<&Keyboard>) {
+        let (text, spans) = (&text.text, &text.spans);
         let sent = match screen {
-            Screen::Edit(message_id) => self.tg.edit_text(user, message_id, text, keyboard).await,
-            Screen::New => self.tg.send_text(user, text, keyboard).await.map(|_| ()),
+            Screen::Edit(message_id) => {
+                self.tg
+                    .edit_text(user, message_id, text, spans, keyboard)
+                    .await
+            }
+            Screen::New => self
+                .tg
+                .send_text(user, text, spans, keyboard)
+                .await
+                .map(|_| ()),
         };
         if let Err(e) = sent {
             tracing::warn!("reply to {user}: {e:#}");
@@ -154,6 +228,9 @@ impl App {
                 "nueva" | "new" | "nova" => self.start_wizard(user.id, lang, Screen::New).await,
                 "mis" | "mine" | "meus" => self.list(user.id, lang, Screen::New).await,
                 "ajustes" | "settings" => self.pick_channel(user.id, lang, Screen::New).await,
+                "comunidades" | "communities" => {
+                    self.directory(user.id, lang, 0, Screen::New).await
+                }
                 "ayuda" | "help" | "ajuda" => self.help(user.id, lang, Screen::New).await,
                 "idioma" | "language" => {
                     self.show(
@@ -209,6 +286,7 @@ impl App {
             "menu:new" => self.start_wizard(user.id, lang, screen).await,
             "menu:list" => self.list(user.id, lang, screen).await,
             "menu:settings" => self.pick_channel(user.id, lang, screen).await,
+            "menu:directory" => self.directory(user.id, lang, 0, screen).await,
             "menu:help" => self.help(user.id, lang, screen).await,
             "menu:lang" => {
                 self.show(
@@ -233,12 +311,24 @@ impl App {
                     self.on_post_lang(user.id, lang, post_lang, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:set:").and_then(|s| s.parse().ok()) {
                     self.settings(&user, lang, id, screen).await;
+                } else if let Some(id) = data.strip_prefix("c:sl:").and_then(|s| s.parse().ok()) {
+                    self.links_settings(&user, lang, id, screen).await;
+                } else if let Some(id) = data.strip_prefix("c:sd:").and_then(|s| s.parse().ok()) {
+                    self.directory_settings(&user, lang, id, screen).await;
                 } else if let Some((id, links)) = data
                     .strip_prefix("c:links:")
                     .and_then(|s| s.split_once(':'))
                     .and_then(|(id, l)| Some((id.parse().ok()?, Links::from_code(l)?)))
                 {
                     self.set_links(&user, lang, id, links, screen).await;
+                } else if let Some((id, public)) = data
+                    .strip_prefix("c:pub:")
+                    .and_then(|s| s.split_once(':'))
+                    .and_then(|(id, p)| Some((id.parse().ok()?, p == "1")))
+                {
+                    self.set_public(&user, lang, id, public, screen).await;
+                } else if let Some(page) = data.strip_prefix("d:p:").and_then(|s| s.parse().ok()) {
+                    self.directory(user.id, lang, page, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:rm:").and_then(|s| s.parse().ok()) {
                     self.ask_remove(&user, lang, id, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:rmok:").and_then(|s| s.parse().ok()) {
@@ -631,80 +721,245 @@ impl App {
             .await;
     }
 
+    /// The channel, if `user` may change it now; otherwise says so.
+    async fn managed(&self, user: &User, lang: Lang, id: i64, screen: Screen) -> Option<Community> {
+        let c = self.store.community(id).ok().flatten()?;
+        if self.may_manage(&c.chat_id, c.created_by, user.id).await {
+            return Some(c);
+        }
+        let text = fill(lang.ui().err_not_allowed, &[("channel", &c.title)]);
+        self.show(user.id, screen, &text, None).await;
+        None
+    }
+
+    /// What the channel is, and one button per group of settings.
     async fn settings(&self, user: &User, lang: Lang, id: i64, screen: Screen) {
         let t = lang.ui();
-        let Ok(Some(c)) = self.store.community(id) else {
+        let Some(c) = self.managed(user, lang, id, screen).await else {
             return;
         };
-        if !self.may_manage(&c.chat_id, c.created_by, user.id).await {
-            self.show(
-                user.id,
-                screen,
-                &fill(t.err_not_allowed, &[("channel", &c.title)]),
-                None,
-            )
-            .await;
-            return;
-        }
-        let node = self.store.node(&c.node).ok().flatten();
-        let node = node
-            .map(|n| display_name(&n, None))
-            .unwrap_or_else(|| short_npub(&c.node));
         let text = fill(
             t.settings,
             &[
                 ("channel", &c.title),
-                ("node", &node),
+                ("node", &self.node_name(&c.node)),
                 ("side", side_name(t, c.side)),
                 ("lang", c.lang.name()),
-                ("links", links_name(t, c.links)),
             ],
         );
-        // One button per choice, the current one ticked.
-        let links = Links::ALL
-            .iter()
-            .map(|&l| {
-                let name = links_button(t, l);
-                let label = if l == c.links {
-                    format!("✅ {name}")
-                } else {
-                    name.to_string()
-                };
-                (label, format!("c:links:{id}:{}", l.code()))
-            })
-            .collect();
+        // A visible channel that does not show right now gets a warning; the reason is on
+        // its own screen.
+        let directory = match c.public_since {
+            None => t.dir_hidden.to_string(),
+            Some(_) if listed(&c) => t.dir_visible.to_string(),
+            Some(_) => format!("{} ⚠️", t.dir_visible),
+        };
         let keyboard = vec![
-            links,
+            vec![(
+                fill(t.btn_settings_links, &[("links", links_name(t, c.links))]),
+                format!("c:sl:{id}"),
+            )],
+            vec![(
+                fill(t.btn_settings_directory, &[("directory", &directory)]),
+                format!("c:sd:{id}"),
+            )],
             vec![(t.btn_back.to_string(), "menu:settings".to_string())],
         ];
         self.show(user.id, screen, &text, Some(&keyboard)).await;
     }
 
-    async fn set_links(&self, user: &User, lang: Lang, id: i64, links: Links, screen: Screen) {
+    async fn links_settings(&self, user: &User, lang: Lang, id: i64, screen: Screen) {
         let t = lang.ui();
-        let Ok(Some(c)) = self.store.community(id) else {
+        let Some(c) = self.managed(user, lang, id, screen).await else {
             return;
         };
-        if !self.may_manage(&c.chat_id, c.created_by, user.id).await {
-            self.show(
-                user.id,
-                screen,
-                &fill(t.err_not_allowed, &[("channel", &c.title)]),
-                None,
-            )
-            .await;
+        let text = fill(
+            t.settings_links,
+            &[("channel", &c.title), ("links", links_name(t, c.links))],
+        );
+        let choices = Links::ALL
+            .iter()
+            .map(|&l| {
+                (
+                    ticked(l == c.links, links_button(t, l)),
+                    format!("c:links:{id}:{}", l.code()),
+                )
+            })
+            .collect();
+        let keyboard = vec![
+            choices,
+            vec![(t.btn_back.to_string(), format!("c:set:{id}"))],
+        ];
+        self.show(user.id, screen, &text, Some(&keyboard)).await;
+    }
+
+    async fn set_links(&self, user: &User, lang: Lang, id: i64, links: Links, screen: Screen) {
+        let Some(c) = self.managed(user, lang, id, screen).await else {
             return;
-        }
+        };
         if c.links == links {
             return;
         }
         if let Err(e) = self.store.set_links(id, links) {
             tracing::error!("store: {e:#}");
-            self.show(user.id, screen, t.err_generic, None).await;
+            self.show(user.id, screen, lang.ui().err_generic, None)
+                .await;
             return;
         }
         tracing::info!("{}: links {} by user {}", c.title, links.code(), user.id);
-        self.settings(user, lang, id, screen).await;
+        self.links_settings(user, lang, id, screen).await;
+    }
+
+    async fn directory_settings(&self, user: &User, lang: Lang, id: i64, screen: Screen) {
+        let t = lang.ui();
+        let Some(c) = self.managed(user, lang, id, screen).await else {
+            return;
+        };
+        let directory = match c.public_since {
+            None => t.dir_hidden,
+            Some(_) if listed(&c) => t.dir_visible,
+            Some(_) => t.dir_visible_waiting,
+        };
+        let text = fill(
+            t.settings_directory,
+            &[("channel", &c.title), ("directory", directory)],
+        );
+        let public = c.public_since.is_some();
+        let keyboard = vec![
+            vec![
+                (ticked(!public, t.btn_dir_hidden), format!("c:pub:{id}:0")),
+                (ticked(public, t.btn_dir_visible), format!("c:pub:{id}:1")),
+            ],
+            vec![(t.btn_back.to_string(), format!("c:set:{id}"))],
+        ];
+        self.show(user.id, screen, &text, Some(&keyboard)).await;
+    }
+
+    /// Shows the channel in the directory, or hides it. Showing it needs a public channel
+    /// and an `@name` for whoever linked it, since the directory shows both.
+    async fn set_public(&self, user: &User, lang: Lang, id: i64, public: bool, screen: Screen) {
+        let t = lang.ui();
+        let Some(c) = self.managed(user, lang, id, screen).await else {
+            return;
+        };
+        if c.public_since.is_some() == public {
+            return;
+        }
+        if public {
+            let back = vec![vec![(t.btn_back.to_string(), format!("c:sd:{id}"))]];
+            let refusal = match usernames(&self.tg, &c).await {
+                Ok((None, _)) => Some(t.err_dir_private_channel),
+                Ok((_, None)) if user.id == c.created_by => Some(t.err_dir_no_username),
+                Ok((_, None)) => Some(t.err_dir_owner_no_username),
+                Ok((channel, admin)) => {
+                    if let Err(e) =
+                        self.store
+                            .set_usernames(id, channel.as_deref(), admin.as_deref())
+                    {
+                        tracing::error!("store: {e:#}");
+                        Some(t.err_generic)
+                    } else {
+                        None
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!("{}: directory lookup failed: {e:#}", c.title);
+                    Some(t.err_generic)
+                }
+            };
+            if let Some(refusal) = refusal {
+                let text = fill(refusal, &[("channel", &c.title)]);
+                self.show(user.id, screen, &text, Some(&back)).await;
+                return;
+            }
+        }
+        if let Err(e) = self.store.set_public(id, public) {
+            tracing::error!("store: {e:#}");
+            self.show(user.id, screen, t.err_generic, None).await;
+            return;
+        }
+        tracing::info!(
+            "{}: {} the directory by user {}",
+            c.title,
+            if public { "in" } else { "out of" },
+            user.id
+        );
+        self.directory_settings(user, lang, id, screen).await;
+    }
+
+    // --- the directory of communities ---------------------------------------------------
+
+    /// Every channel its admin made visible, in the order they did, for anyone to see.
+    async fn directory(&self, user: i64, lang: Lang, page: usize, screen: Screen) {
+        let t = lang.ui();
+        let entries = self.store.directory().unwrap_or_default();
+        if entries.is_empty() {
+            self.show(user, screen, t.dir_empty, Some(&back_keyboard(t)))
+                .await;
+            return;
+        }
+        let pages = entries.len().div_ceil(DIRECTORY_PAGE);
+        let page = page.min(pages - 1);
+        let first = page * DIRECTORY_PAGE;
+
+        let mut text = Rich::new(t.dir_header);
+        let mut keyboard: Keyboard = Vec::new();
+        for (i, c) in entries.iter().enumerate().skip(first).take(DIRECTORY_PAGE) {
+            let (channel, admin) = (
+                c.channel_username.as_deref().unwrap_or_default(),
+                c.admin_username.as_deref().unwrap_or_default(),
+            );
+            text.push(&format!(
+                "\n\n{}. {} — @{channel} — 👤 @{admin}\n{} · {}\n",
+                i + 1,
+                self.node_name(&c.node),
+                side_name(t, c.side),
+                c.lang.name(),
+            ));
+            text.push_node(&c.node, &self.inspect_relays(&c.node), t);
+        }
+        if pages > 1 {
+            text.push(&format!(
+                "\n\n{}",
+                fill(
+                    t.dir_page,
+                    &[
+                        ("n", &(page + 1).to_string()),
+                        ("total", &pages.to_string())
+                    ]
+                )
+            ));
+            let mut nav = Vec::new();
+            if page > 0 {
+                nav.push(("◀️".to_string(), format!("d:p:{}", page - 1)));
+            }
+            if page + 1 < pages {
+                nav.push(("▶️".to_string(), format!("d:p:{}", page + 1)));
+            }
+            keyboard.push(nav);
+        }
+        keyboard.extend(back_keyboard(t));
+        self.show_rich(user, screen, &text, Some(&keyboard)).await;
+    }
+
+    /// The node's own relays, or the bootstrap ones if it published none.
+    fn inspect_relays(&self, pubkey: &str) -> Vec<String> {
+        self.store
+            .node(pubkey)
+            .ok()
+            .flatten()
+            .map(|n| n.relays)
+            .filter(|r| !r.is_empty())
+            .unwrap_or_else(|| self.store.relays().unwrap_or_default())
+    }
+
+    fn node_name(&self, pubkey: &str) -> String {
+        self.store
+            .node(pubkey)
+            .ok()
+            .flatten()
+            .map(|n| display_name(&n, None))
+            .unwrap_or_else(|| short_npub(pubkey))
     }
 
     // --- removing a channel -------------------------------------------------------------
@@ -828,6 +1083,7 @@ impl App {
             .send_text(
                 c.created_by,
                 &fill(notice, &[("channel", &change.chat.label())]),
+                &[],
                 None,
             )
             .await;
@@ -986,11 +1242,30 @@ fn links_button(t: &Ui, links: Links) -> &'static str {
     }
 }
 
+/// Whether a visible channel shows in the directory right now: what
+/// [`Store::directory`](crate::store::Store::directory) asks.
+fn listed(c: &Community) -> bool {
+    c.public_since.is_some()
+        && c.active
+        && c.channel_username.is_some()
+        && c.admin_username.is_some()
+}
+
+/// A choice's button, with a tick when it is the current one.
+fn ticked(current: bool, name: &str) -> String {
+    if current {
+        format!("✅ {name}")
+    } else {
+        name.to_string()
+    }
+}
+
 fn menu_keyboard(t: &Ui) -> Keyboard {
     vec![
         vec![(t.btn_new.to_string(), "menu:new".into())],
         vec![(t.btn_list.to_string(), "menu:list".into())],
         vec![(t.btn_settings.to_string(), "menu:settings".into())],
+        vec![(t.btn_directory.to_string(), "menu:directory".into())],
         vec![
             (t.btn_help.to_string(), "menu:help".into()),
             (t.btn_lang.to_string(), "menu:lang".into()),
@@ -1053,6 +1328,36 @@ mod tests {
             title: Some("T".into()),
             username: None,
         }
+    }
+
+    #[test]
+    fn a_node_is_its_npub_and_a_link_to_inspect_it() {
+        let keys = Keys::generate();
+        let npub = keys.public_key().to_bech32().unwrap();
+        let mut text = Rich::new("🇨🇺 Kmbalache\n");
+        let relays = [
+            "wss://relay.mostro.network".to_string(),
+            "wss://nos.lol".to_string(),
+            "wss://a.example".to_string(),
+            "wss://b.example".to_string(),
+        ];
+        text.push_node(&keys.public_key().to_hex(), &relays, Lang::Es.ui());
+
+        assert_eq!(
+            text.text,
+            format!("🇨🇺 Kmbalache\n{npub}\n🔍 Ver en Nostr Inspect")
+        );
+        let units: Vec<u16> = text.text.encode_utf16().collect();
+        let piece = |&(o, l, _): &Entity| String::from_utf16(&units[o..o + l]).unwrap();
+        assert_eq!(piece(&text.spans[0]), npub);
+        assert!(matches!(text.spans[0].2, Style::Code));
+        assert_eq!(piece(&text.spans[1]), "🔍 Ver en Nostr Inspect");
+        // Three relays at most, each encoded, the commas left as they are.
+        let url = format!(
+            "https://nostrinspect.com/?relays=wss%3A%2F%2Frelay%2Emostro%2Enetwork,\
+             wss%3A%2F%2Fnos%2Elol,wss%3A%2F%2Fa%2Eexample&authors={npub}"
+        );
+        assert!(matches!(&text.spans[1].2, Style::Link(u) if *u == url));
     }
 
     #[test]

@@ -122,12 +122,29 @@ pub struct Ui {
     pub pick_channel: &'static str,
     pub btn_settings_of: &'static str,
     pub settings: &'static str,
+    pub btn_settings_links: &'static str,
+    pub btn_settings_directory: &'static str,
+    pub settings_links: &'static str,
+    pub settings_directory: &'static str,
     pub links_allow: &'static str,
     pub links_text: &'static str,
     pub links_hide: &'static str,
     pub btn_links_allow: &'static str,
     pub btn_links_text: &'static str,
     pub btn_links_hide: &'static str,
+    pub dir_hidden: &'static str,
+    pub dir_visible: &'static str,
+    pub dir_visible_waiting: &'static str,
+    pub btn_dir_hidden: &'static str,
+    pub btn_dir_visible: &'static str,
+    pub err_dir_private_channel: &'static str,
+    pub err_dir_no_username: &'static str,
+    pub err_dir_owner_no_username: &'static str,
+    pub btn_directory: &'static str,
+    pub dir_header: &'static str,
+    pub dir_empty: &'static str,
+    pub dir_page: &'static str,
+    pub inspect: &'static str,
     pub btn_remove: &'static str,
     pub confirm_remove: &'static str,
     pub btn_yes_remove: &'static str,
@@ -248,6 +265,7 @@ static UI_ES: Ui = Ui {
         /nueva – añadir un canal\n\
         /mis – ver tus canales\n\
         /ajustes – configurar un canal\n\
+        /comunidades – ver las comunidades\n\
         /idioma – cambiar el idioma\n\
         /cancelar – cancelar lo que estés haciendo\n\
         /ayuda – esta ayuda",
@@ -301,19 +319,45 @@ static UI_ES: Ui = Ui {
         Nodo: {node}\n\
         Órdenes: {side}\n\
         Idioma: {lang}\n\n\
-        🔗 Enlaces: {links}\n\
+        ¿Qué quieres cambiar?",
+    btn_settings_links: "🔗 Enlaces: {links}",
+    btn_settings_directory: "🌍 Directorio: {directory}",
+    settings_links: "🔗 Enlaces en {channel}: {links}\n\n\
         Son las URLs, @usuarios y emails que escribe quien crea la orden, por ejemplo en los \
         métodos de pago, y pueden llevar a estafas.\n\
         • Permitir: se pueden pulsar.\n\
         • Como texto: se leen, pero no se pueden pulsar.\n\
         • Ocultar: en su lugar sale «ver en la app».\n\
         El cambio vale para las órdenes que se publiquen a partir de ahora.",
+    settings_directory: "🌍 Directorio para {channel}: {directory}\n\n\
+        Visible pone tu canal, tu @usuario y el nodo en «Comunidades», a la vista de \
+        cualquiera. El canal tiene que ser público y tú necesitas un nombre de usuario en \
+        Telegram.",
     links_allow: "se pueden pulsar",
     links_text: "como texto",
     links_hide: "ocultos",
     btn_links_allow: "Permitir",
     btn_links_text: "Como texto",
     btn_links_hide: "Ocultar",
+    dir_hidden: "oculto",
+    dir_visible: "visible",
+    dir_visible_waiting: "visible, pero ahora no sale: el canal dejó de ser público, \
+        quien lo añadió no tiene @usuario o me faltan permisos",
+    btn_dir_hidden: "Oculto",
+    btn_dir_visible: "Visible",
+    err_dir_private_channel: "{channel} es privado. Solo los canales públicos (con @nombre) \
+        pueden salir en el directorio.",
+    err_dir_no_username: "Para salir en el directorio necesitas un nombre de usuario en \
+        Telegram (Ajustes → Nombre de usuario). Ponlo y vuelve a pulsar «Visible».",
+    err_dir_owner_no_username: "El directorio muestra a quien añadió {channel}, y esa \
+        persona ya no es administradora o no tiene nombre de usuario en Telegram.",
+    btn_directory: "🌍 Comunidades",
+    dir_header: "Comunidades que usan Pregonero\n\n\
+        Canales que sus admins han hecho visibles, por orden de llegada. Pregonero no los \
+        verifica: comprueba el npub del nodo antes de operar.",
+    dir_empty: "Todavía no hay comunidades en el directorio.",
+    dir_page: "Página {n} de {total}",
+    inspect: "🔍 Ver en Nostr Inspect",
     btn_remove: "🗑 Quitar {channel}",
     confirm_remove: "¿Quitar {channel}? Borraré los mensajes de órdenes que haya publicado allí.",
     btn_yes_remove: "Sí, quitar",
@@ -354,6 +398,7 @@ static UI_EN: Ui = Ui {
         /new – add a channel\n\
         /mine – see your channels\n\
         /settings – configure a channel\n\
+        /communities – see the communities\n\
         /language – change the language\n\
         /cancel – cancel what you are doing\n\
         /help – this help",
@@ -407,19 +452,44 @@ static UI_EN: Ui = Ui {
         Node: {node}\n\
         Orders: {side}\n\
         Language: {lang}\n\n\
-        🔗 Links: {links}\n\
+        What would you like to change?",
+    btn_settings_links: "🔗 Links: {links}",
+    btn_settings_directory: "🌍 Directory: {directory}",
+    settings_links: "🔗 Links in {channel}: {links}\n\n\
         These are the URLs, @usernames and emails the order's maker writes, in the payment \
         methods for instance, and they can lead to scams.\n\
         • Allow: they can be tapped.\n\
         • As text: they can be read but not tapped.\n\
         • Hide: \"see the app\" is shown instead.\n\
         The change applies to orders published from now on.",
+    settings_directory: "🌍 Directory for {channel}: {directory}\n\n\
+        Visible puts your channel, your @username and the node in \"Communities\", for anyone \
+        to see. The channel must be public and you need a Telegram username.",
     links_allow: "can be tapped",
     links_text: "as text",
     links_hide: "hidden",
     btn_links_allow: "Allow",
     btn_links_text: "As text",
     btn_links_hide: "Hide",
+    dir_hidden: "hidden",
+    dir_visible: "visible",
+    dir_visible_waiting: "visible, but not showing now: the channel is no longer public, \
+        whoever linked it has no @username, or I'm missing rights",
+    btn_dir_hidden: "Hidden",
+    btn_dir_visible: "Visible",
+    err_dir_private_channel: "{channel} is private. Only public channels (with an @name) \
+        can be in the directory.",
+    err_dir_no_username: "To be in the directory you need a Telegram username (Settings → \
+        Username). Set one and tap \"Visible\" again.",
+    err_dir_owner_no_username: "The directory shows whoever linked {channel}, and that \
+        person is no longer an administrator or has no Telegram username.",
+    btn_directory: "🌍 Communities",
+    dir_header: "Communities using Pregonero\n\n\
+        Channels their admins have made visible, in order of arrival. Pregonero does not \
+        verify them: check the node's npub before trading.",
+    dir_empty: "There are no communities in the directory yet.",
+    dir_page: "Page {n} of {total}",
+    inspect: "🔍 View on Nostr Inspect",
     btn_remove: "🗑 Remove {channel}",
     confirm_remove: "Remove {channel}? I'll delete the order messages I posted there.",
     btn_yes_remove: "Yes, remove",
@@ -460,6 +530,7 @@ static UI_PT: Ui = Ui {
         /nova – adicionar um canal\n\
         /meus – ver seus canais\n\
         /ajustes – configurar um canal\n\
+        /comunidades – ver as comunidades\n\
         /idioma – mudar o idioma\n\
         /cancelar – cancelar o que você estiver fazendo\n\
         /ajuda – esta ajuda",
@@ -513,19 +584,45 @@ static UI_PT: Ui = Ui {
         Nó: {node}\n\
         Ordens: {side}\n\
         Idioma: {lang}\n\n\
-        🔗 Links: {links}\n\
+        O que você quer mudar?",
+    btn_settings_links: "🔗 Links: {links}",
+    btn_settings_directory: "🌍 Diretório: {directory}",
+    settings_links: "🔗 Links em {channel}: {links}\n\n\
         São as URLs, @usuários e e-mails que quem cria a ordem escreve, por exemplo nos \
         métodos de pagamento, e podem levar a golpes.\n\
         • Permitir: podem ser tocados.\n\
         • Como texto: podem ser lidos, mas não tocados.\n\
         • Ocultar: no lugar aparece «veja no app».\n\
         A mudança vale para as ordens publicadas a partir de agora.",
+    settings_directory: "🌍 Diretório para {channel}: {directory}\n\n\
+        Visível coloca seu canal, seu @usuário e o nó em «Comunidades», à vista de \
+        qualquer pessoa. O canal precisa ser público e você precisa de um nome de usuário no \
+        Telegram.",
     links_allow: "podem ser tocados",
     links_text: "como texto",
     links_hide: "ocultos",
     btn_links_allow: "Permitir",
     btn_links_text: "Como texto",
     btn_links_hide: "Ocultar",
+    dir_hidden: "oculto",
+    dir_visible: "visível",
+    dir_visible_waiting: "visível, mas agora não aparece: o canal deixou de ser público, \
+        quem o adicionou não tem @usuário ou me faltam permissões",
+    btn_dir_hidden: "Oculto",
+    btn_dir_visible: "Visível",
+    err_dir_private_channel: "{channel} é privado. Só canais públicos (com @nome) podem \
+        aparecer no diretório.",
+    err_dir_no_username: "Para aparecer no diretório você precisa de um nome de usuário no \
+        Telegram (Configurações → Nome de usuário). Defina um e toque em «Visível» de novo.",
+    err_dir_owner_no_username: "O diretório mostra quem adicionou {channel}, e essa pessoa \
+        não é mais administradora ou não tem nome de usuário no Telegram.",
+    btn_directory: "🌍 Comunidades",
+    dir_header: "Comunidades que usam o Pregonero\n\n\
+        Canais que seus admins tornaram visíveis, por ordem de chegada. O Pregonero não os \
+        verifica: confira o npub do nó antes de negociar.",
+    dir_empty: "Ainda não há comunidades no diretório.",
+    dir_page: "Página {n} de {total}",
+    inspect: "🔍 Ver no Nostr Inspect",
     btn_remove: "🗑 Remover {channel}",
     confirm_remove: "Remover {channel}? Vou apagar as mensagens de ordens que publiquei lá.",
     btn_yes_remove: "Sim, remover",

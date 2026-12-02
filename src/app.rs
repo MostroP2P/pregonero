@@ -148,6 +148,28 @@ impl App {
             }
         }
         self.refresh_live().await;
+        self.refresh_directory().await;
+    }
+
+    /// Looks up again the `@name` of every visible channel and of whoever linked it, so the
+    /// directory never shows an old one. A failed lookup keeps what was there.
+    async fn refresh_directory(&self) {
+        for c in self.store.public_communities().unwrap_or_default() {
+            match usernames(&self.tg, &c).await {
+                Ok((channel, admin)) => {
+                    if channel != c.channel_username || admin != c.admin_username {
+                        tracing::info!("{}: directory names now {channel:?}, {admin:?}", c.title);
+                        if let Err(e) =
+                            self.store
+                                .set_usernames(c.id, channel.as_deref(), admin.as_deref())
+                        {
+                            tracing::error!("store: {e:#}");
+                        }
+                    }
+                }
+                Err(e) => tracing::warn!("{}: directory lookup failed: {e:#}", c.title),
+            }
+        }
     }
 
     /// Looks the node's name and relays up again if they are old. Keeps what it had when
@@ -401,6 +423,17 @@ async fn announce(
     }
 }
 
+/// The channel's `@name`, and that of whoever linked it while they still administer it.
+pub(crate) async fn usernames(
+    tg: &Telegram,
+    c: &Community,
+) -> Result<(Option<String>, Option<String>)> {
+    let channel = tg.get_chat(&c.chat_id).await?.username;
+    let member = tg.get_chat_member(&c.chat_id, c.created_by).await?;
+    let admin = member.is_admin().then_some(member.user.username).flatten();
+    Ok((channel, admin))
+}
+
 pub(crate) async fn retire(tg: &mut Telegram, store: &Store, node: &str, row: &Published) {
     match tg.delete(&row.chat_id, row.message_id).await {
         Ok(()) => {
@@ -432,6 +465,9 @@ mod tests {
             created_by: 1,
             active: true,
             links: Links::Text,
+            public_since: None,
+            channel_username: None,
+            admin_username: None,
         }
     }
 
