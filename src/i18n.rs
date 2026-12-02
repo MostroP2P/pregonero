@@ -126,6 +126,11 @@ pub struct Ui {
     pub btn_settings_directory: &'static str,
     pub settings_links: &'static str,
     pub settings_directory: &'static str,
+    pub btn_settings_lang: &'static str,
+    pub settings_lang: &'static str,
+    pub lang_rewriting: &'static str,
+    pub lang_rewritten: &'static str,
+    pub lang_rewrite_failed: &'static str,
     pub links_allow: &'static str,
     pub links_text: &'static str,
     pub links_hide: &'static str,
@@ -322,6 +327,14 @@ static UI_ES: Ui = Ui {
         ¿Qué quieres cambiar?",
     btn_settings_links: "🔗 Enlaces: {links}",
     btn_settings_directory: "🌍 Directorio: {directory}",
+    btn_settings_lang: "🌐 Idioma de los mensajes: {lang}",
+    settings_lang: "🌐 Idioma de los mensajes en {channel}: {lang}\n\n\
+        Al cambiarlo también traduzco las órdenes que ya están publicadas: se quedan en su \
+        sitio y no avisan a nadie.",
+    lang_rewriting: "⏳ Traduciendo las órdenes publicadas…",
+    lang_rewritten: "✅ {n} órdenes traducidas.",
+    lang_rewrite_failed: "⚠️ No pude consultar las órdenes en Nostr: las ya publicadas siguen \
+        en el idioma anterior. Las nuevas salen en el nuevo.",
     settings_links: "🔗 Enlaces en {channel}: {links}\n\n\
         Son las URLs, @usuarios y emails que escribe quien crea la orden, por ejemplo en los \
         métodos de pago, y pueden llevar a estafas.\n\
@@ -455,6 +468,14 @@ static UI_EN: Ui = Ui {
         What would you like to change?",
     btn_settings_links: "🔗 Links: {links}",
     btn_settings_directory: "🌍 Directory: {directory}",
+    btn_settings_lang: "🌐 Message language: {lang}",
+    settings_lang: "🌐 Message language in {channel}: {lang}\n\n\
+        Changing it also translates the orders already posted: they keep their place and \
+        notify nobody.",
+    lang_rewriting: "⏳ Translating the posted orders…",
+    lang_rewritten: "✅ {n} orders translated.",
+    lang_rewrite_failed: "⚠️ I couldn't fetch the orders from Nostr: those already posted \
+        stay in the old language. New ones come out in the new one.",
     settings_links: "🔗 Links in {channel}: {links}\n\n\
         These are the URLs, @usernames and emails the order's maker writes, in the payment \
         methods for instance, and they can lead to scams.\n\
@@ -587,6 +608,14 @@ static UI_PT: Ui = Ui {
         O que você quer mudar?",
     btn_settings_links: "🔗 Links: {links}",
     btn_settings_directory: "🌍 Diretório: {directory}",
+    btn_settings_lang: "🌐 Idioma das mensagens: {lang}",
+    settings_lang: "🌐 Idioma das mensagens em {channel}: {lang}\n\n\
+        Ao mudá-lo, também traduzo as ordens já publicadas: elas ficam no mesmo lugar e não \
+        notificam ninguém.",
+    lang_rewriting: "⏳ Traduzindo as ordens publicadas…",
+    lang_rewritten: "✅ {n} ordens traduzidas.",
+    lang_rewrite_failed: "⚠️ Não consegui consultar as ordens no Nostr: as já publicadas \
+        continuam no idioma anterior. As novas saem no novo.",
     settings_links: "🔗 Links em {channel}: {links}\n\n\
         São as URLs, @usuários e e-mails que quem cria a ordem escreve, por exemplo nos \
         métodos de pagamento, e podem levar a golpes.\n\

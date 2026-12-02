@@ -315,6 +315,15 @@ impl App {
                     self.links_settings(&user, lang, id, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:sd:").and_then(|s| s.parse().ok()) {
                     self.directory_settings(&user, lang, id, screen).await;
+                } else if let Some(id) = data.strip_prefix("c:sg:").and_then(|s| s.parse().ok()) {
+                    self.lang_settings(&user, lang, id, None, screen).await;
+                } else if let Some((id, post_lang)) = data
+                    .strip_prefix("c:lang:")
+                    .and_then(|s| s.split_once(':'))
+                    .and_then(|(id, l)| Some((id.parse().ok()?, Lang::from_code(l)?)))
+                {
+                    self.set_channel_lang(&user, lang, id, post_lang, screen)
+                        .await;
                 } else if let Some((id, links)) = data
                     .strip_prefix("c:links:")
                     .and_then(|s| s.split_once(':'))
@@ -763,6 +772,10 @@ impl App {
                 fill(t.btn_settings_directory, &[("directory", &directory)]),
                 format!("c:sd:{id}"),
             )],
+            vec![(
+                fill(t.btn_settings_lang, &[("lang", c.lang.name())]),
+                format!("c:sg:{id}"),
+            )],
             vec![(t.btn_back.to_string(), "menu:settings".to_string())],
         ];
         self.show(user.id, screen, &text, Some(&keyboard)).await;
@@ -808,6 +821,94 @@ impl App {
         }
         tracing::info!("{}: links {} by user {}", c.title, links.code(), user.id);
         self.links_settings(user, lang, id, screen).await;
+    }
+
+    /// The language of the channel's messages. `note` says how changing it went.
+    async fn lang_settings(
+        &self,
+        user: &User,
+        lang: Lang,
+        id: i64,
+        note: Option<String>,
+        screen: Screen,
+    ) {
+        let t = lang.ui();
+        let Some(c) = self.managed(user, lang, id, screen).await else {
+            return;
+        };
+        let mut text = fill(
+            t.settings_lang,
+            &[("channel", &c.title), ("lang", c.lang.name())],
+        );
+        if let Some(note) = note {
+            text.push_str(&format!("\n\n{note}"));
+        }
+        let choices = Lang::ALL
+            .iter()
+            .map(|&l| {
+                (
+                    ticked(l == c.lang, l.name()),
+                    format!("c:lang:{id}:{}", l.code()),
+                )
+            })
+            .collect();
+        let keyboard = vec![
+            choices,
+            vec![(t.btn_back.to_string(), format!("c:set:{id}"))],
+        ];
+        self.show(user.id, screen, &text, Some(&keyboard)).await;
+    }
+
+    /// Changes the language of the channel's messages, and rewrites those already posted
+    /// so the channel does not mix two languages.
+    async fn set_channel_lang(
+        &mut self,
+        user: &User,
+        lang: Lang,
+        id: i64,
+        post_lang: Lang,
+        screen: Screen,
+    ) {
+        let t = lang.ui();
+        let Some(c) = self.managed(user, lang, id, screen).await else {
+            return;
+        };
+        if c.lang == post_lang {
+            return;
+        }
+        if let Err(e) = self.store.set_lang(id, post_lang) {
+            tracing::error!("store: {e:#}");
+            self.show(user.id, screen, t.err_generic, None).await;
+            return;
+        }
+        tracing::info!(
+            "{}: language {} by user {}",
+            c.title,
+            post_lang.code(),
+            user.id
+        );
+
+        // One edit per second: say so before, it can take a while.
+        let rewriting = fill(
+            t.settings_lang,
+            &[("channel", &c.title), ("lang", post_lang.name())],
+        );
+        self.show(
+            user.id,
+            screen,
+            &format!("{rewriting}\n\n{}", t.lang_rewriting),
+            None,
+        )
+        .await;
+        let c = Community {
+            lang: post_lang,
+            ..c
+        };
+        let note = match self.rewrite_channel(&c).await {
+            Some(n) => fill(t.lang_rewritten, &[("n", &n.to_string())]),
+            None => t.lang_rewrite_failed.to_string(),
+        };
+        self.lang_settings(user, lang, id, Some(note), screen).await;
     }
 
     async fn directory_settings(&self, user: &User, lang: Lang, id: i64, screen: Screen) {

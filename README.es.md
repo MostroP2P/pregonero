@@ -92,6 +92,8 @@ puede cambiar en él:
 - **Directorio** (oculto por defecto): **Visible** pone el canal en **🌍 Comunidades**, con
   su nodo y el @usuario de quien lo añadió. El canal tiene que ser público y esa persona
   necesita un nombre de usuario en Telegram.
+- **Idioma de los mensajes**: en qué idioma salen las órdenes en el canal. Al cambiarlo
+  también se traducen las ya publicadas, en su sitio y sin avisar a nadie.
 
 **🌍 Comunidades** en el menú (`/comunidades`, `/communities`), abierto a cualquiera,
 muestra los canales visibles por orden de llegada: nodo, canal, admin y npub. Un canal sale

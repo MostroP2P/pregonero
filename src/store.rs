@@ -430,6 +430,14 @@ impl Store {
         )
     }
 
+    pub fn set_lang(&self, id: i64, lang: Lang) -> Result<()> {
+        self.conn.execute(
+            "UPDATE communities SET lang = ?2 WHERE id = ?1",
+            params![id, lang.code()],
+        )?;
+        Ok(())
+    }
+
     pub fn set_links(&self, id: i64, links: Links) -> Result<()> {
         self.conn.execute(
             "UPDATE communities SET links = ?2 WHERE id = ?1",
@@ -722,6 +730,8 @@ pub(crate) mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(s.community(id).unwrap().unwrap().links, Links::Text);
+        s.set_lang(id, Lang::Pt).unwrap();
+        assert_eq!(s.community(id).unwrap().unwrap().lang, Lang::Pt);
         s.set_links(id, Links::Hide).unwrap();
         assert_eq!(s.community(id).unwrap().unwrap().links, Links::Hide);
     }

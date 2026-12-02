@@ -74,6 +74,21 @@ struct ReplyParameters {
     retry_after: Option<u64>,
 }
 
+/// The text, code spans and button of an order message, as `sendMessage` and
+/// `editMessageText` take them.
+fn order_body(text: &str, code: &[(usize, usize)], button: &str, url: &str) -> Value {
+    let entities: Vec<Value> = code
+        .iter()
+        .map(|(offset, length)| json!({ "type": "code", "offset": offset, "length": length }))
+        .collect();
+    json!({
+        "text": text,
+        "entities": entities,
+        "link_preview_options": { "is_disabled": true },
+        "reply_markup": { "inline_keyboard": [[{ "text": button, "url": url }]] },
+    })
+}
+
 // --- Update types: only the fields pregonero reads ------------------------------------
 
 #[derive(Debug, Deserialize)]
@@ -186,21 +201,35 @@ impl Telegram {
         url: &str,
     ) -> Result<i64> {
         self.throttle().await;
-        let entities: Vec<Value> = code
-            .iter()
-            .map(|(offset, length)| json!({ "type": "code", "offset": offset, "length": length }))
-            .collect();
-        let body = json!({
-            "chat_id": chat_id,
-            "text": text,
-            "entities": entities,
-            "link_preview_options": { "is_disabled": true },
-            "reply_markup": { "inline_keyboard": [[{ "text": button, "url": url }]] },
-        });
+        let mut body = order_body(text, code, button, url);
+        body["chat_id"] = json!(chat_id);
         let result: Value = self.call("sendMessage", &body).await?;
         result["message_id"]
             .as_i64()
             .ok_or_else(|| anyhow!("sendMessage without message_id"))
+    }
+
+    /// Rewrites an order already posted, in place: it keeps its spot in the channel and
+    /// notifies nobody.
+    pub async fn edit_post(
+        &mut self,
+        chat_id: &str,
+        message_id: i64,
+        text: &str,
+        code: &[(usize, usize)],
+        button: &str,
+        url: &str,
+    ) -> Result<()> {
+        self.throttle().await;
+        let mut body = order_body(text, code, button, url);
+        body["chat_id"] = json!(chat_id);
+        body["message_id"] = json!(message_id);
+        let reply = self.raw("editMessageText", &body).await?;
+        // Editing to the same content is refused; nothing to do then.
+        if !reply.ok && !reply.description.contains("message is not modified") {
+            bail!("editMessageText: {}", reply.description);
+        }
+        Ok(())
     }
 
     /// `Ok` when the message can be considered gone, `Err` when it is worth trying again.
