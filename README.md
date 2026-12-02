@@ -90,6 +90,8 @@ be changed in it:
 - **Directory** (hidden by default): **Visible** lists the channel under **🌍 Communities**,
   with its node and the @username of whoever linked it. The channel must be public and
   that person needs a Telegram username.
+- **Message language**: the language of the channel's order messages. Changing it also
+  translates the orders already posted, in place and without notifying anyone.
 
 **🌍 Communities** in the menu (`/communities`, `/comunidades`), open to anyone, lists the
 visible channels in the order they were made visible: node, channel, admin and npub. A

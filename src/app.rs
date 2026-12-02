@@ -248,6 +248,50 @@ impl App {
         Ok(Some(sent))
     }
 
+    /// Rewrites the messages already posted in a channel, after its language changed.
+    /// Returns how many were rewritten, or `None` if no relay answered: the orders, which
+    /// the messages are made from, are not stored.
+    pub async fn rewrite_channel(&mut self, community: &Community) -> Option<usize> {
+        let node = self.store.node(&community.node).ok().flatten()?;
+        let pk = PublicKey::from_hex(&node.pubkey).ok()?;
+        let pending =
+            pending_orders(&self.client, &pk, &self.relays_of(&node), FETCH_TIMEOUT).await?;
+        let rows = self
+            .store
+            .published_in_chat(&community.chat_id)
+            .unwrap_or_default();
+
+        let mut rewritten = 0;
+        for (_, row) in rows {
+            // An order no longer pending is removed by the next reconciliation anyway.
+            let Some(offer) = pending.get(&row.order_id) else {
+                continue;
+            };
+            let (message, button, link) = render(&self.cfg.web_app, &node, offer, community);
+            match self
+                .tg
+                .edit_post(
+                    &row.chat_id,
+                    row.message_id,
+                    &message.text,
+                    &message.code,
+                    button,
+                    &link,
+                )
+                .await
+            {
+                Ok(()) => rewritten += 1,
+                Err(e) => tracing::warn!("{}: {e:#}", community.title),
+            }
+        }
+        tracing::info!(
+            "{}: {rewritten} messages rewritten in {}",
+            community.title,
+            community.lang.code()
+        );
+        Some(rewritten)
+    }
+
     pub async fn on_event(&mut self, event: Event) {
         let hex = event.pubkey.to_hex();
         let Ok(Some(mut node)) = self.store.node(&hex) else {
@@ -373,6 +417,24 @@ pub fn short_npub(hex: &str) -> String {
 }
 
 /// Posts one order in one channel and remembers it. True if it went out.
+/// An order's message for one channel: text, button text and button link.
+fn render(
+    web_app: &str,
+    node: &Node,
+    offer: &Offer,
+    community: &Community,
+) -> (format::Message, &'static str, String) {
+    let message = format::message(
+        offer,
+        &display_name(node, Some(offer)),
+        community.lang,
+        community.links,
+    );
+    let button = format::button(offer, community.lang);
+    let link = offer.link(web_app, &node.pubkey, &node.relays);
+    (message, button, link)
+}
+
 async fn announce(
     tg: &mut Telegram,
     store: &Store,
@@ -381,20 +443,14 @@ async fn announce(
     offer: &Offer,
     community: &Community,
 ) -> bool {
-    let link = offer.link(web_app, &node.pubkey, &node.relays);
-    let message = format::message(
-        offer,
-        &display_name(node, Some(offer)),
-        community.lang,
-        community.links,
-    );
+    let (message, button, link) = render(web_app, node, offer, community);
 
     match tg
         .post(
             &community.chat_id,
             &message.text,
             &message.code,
-            format::button(offer, community.lang),
+            button,
             &link,
         )
         .await
