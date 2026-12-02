@@ -87,8 +87,8 @@ puede cambiar en él:
   la orden, por ejemplo en los métodos de pago, para que nadie use el canal para difundir
   enlaces maliciosos. **Permitir** los deja pulsables; **Como texto** (por defecto) los
   muestra como código, que se lee y se copia pero no se pulsa; **Ocultar** pone
-  «(🔗 ver en la app)» en su lugar. Vale para las órdenes que se publiquen a partir de
-  entonces.
+  «(🔗 ver en la app)» en su lugar. Al cambiarlo también se actualizan las órdenes ya
+  publicadas, en su sitio y sin avisar a nadie.
 - **Directorio** (oculto por defecto): **Visible** pone el canal en **🌍 Comunidades**, con
   su nodo y el @usuario de quien lo añadió. El canal tiene que ser público y esa persona
   necesita un nombre de usuario en Telegram.
