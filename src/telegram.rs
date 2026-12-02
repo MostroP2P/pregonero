@@ -28,6 +28,30 @@ pub enum Photo<'a> {
 /// `(text, callback data)` rows of an inline keyboard.
 pub type Keyboard = Vec<Vec<(String, String)>>;
 
+/// How part of a text is shown.
+pub enum Style {
+    /// As code: tapping it copies it.
+    Code,
+    /// Opens the URL.
+    Link(String),
+}
+
+/// `(offset, length, style)` of part of a text, in UTF-16 code units, which is how Telegram
+/// counts.
+pub type Entity = (usize, usize, Style);
+
+fn entities(spans: &[Entity]) -> Value {
+    spans
+        .iter()
+        .map(|(offset, length, style)| match style {
+            Style::Code => json!({ "type": "code", "offset": offset, "length": length }),
+            Style::Link(url) => {
+                json!({ "type": "text_link", "offset": offset, "length": length, "url": url })
+            }
+        })
+        .collect()
+}
+
 pub struct Telegram {
     http: reqwest::Client,
     base: String,
@@ -210,9 +234,15 @@ impl Telegram {
         &self,
         chat_id: i64,
         text: &str,
+        spans: &[Entity],
         keyboard: Option<&Keyboard>,
     ) -> Result<i64> {
-        let mut body = json!({ "chat_id": chat_id, "text": text, "link_preview_options": { "is_disabled": true } });
+        let mut body = json!({
+            "chat_id": chat_id,
+            "text": text,
+            "entities": entities(spans),
+            "link_preview_options": { "is_disabled": true },
+        });
         if let Some(k) = keyboard {
             body["reply_markup"] = inline_keyboard(k);
         }
@@ -267,12 +297,14 @@ impl Telegram {
         chat_id: i64,
         message_id: i64,
         text: &str,
+        spans: &[Entity],
         keyboard: Option<&Keyboard>,
     ) -> Result<()> {
         let mut body = json!({
             "chat_id": chat_id,
             "message_id": message_id,
             "text": text,
+            "entities": entities(spans),
             "link_preview_options": { "is_disabled": true },
         });
         if let Some(k) = keyboard {

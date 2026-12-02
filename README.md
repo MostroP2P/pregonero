@@ -87,6 +87,15 @@ be changed in it:
   spread malicious links. **Allow** leaves them clickable; **As text** (the default) shows
   them as code, which can be read and copied but not tapped; **Hide** puts "(🔗 see the
   app)" in their place. It applies to orders published from then on.
+- **Directory** (hidden by default): **Visible** lists the channel under **🌍 Communities**,
+  with its node and the @username of whoever linked it. The channel must be public and
+  that person needs a Telegram username.
+
+**🌍 Communities** in the menu (`/communities`, `/comunidades`), open to anyone, lists the
+visible channels in the order they were made visible: node, channel, admin and npub. A
+channel drops out on its own while it is private, its admin has no username or is no
+longer an admin, or the bot lacks its rights, and comes back once that is fixed. Pregonero
+does not verify these communities: check the node's npub before trading.
 
 The order id at the end of every message is always shown as code, so Telegram does not
 mistake its digits for a phone number.

@@ -5,8 +5,9 @@
 //!
 //! - `relays`: the bootstrap relays, used to find nodes and as a fallback for them.
 //! - `nodes`: Mostro nodes someone has linked, with their name and relays (NIP-65).
-//! - `communities`: one channel linked to one node, with which orders, which language and
-//!   what to do with links written by the orders' makers.
+//! - `communities`: one channel linked to one node, with which orders, which language,
+//!   what to do with links written by the orders' makers, and whether it is listed in the
+//!   directory of communities.
 //! - `users`: the language each person talks to the bot in.
 //! - `published`: which Telegram message announces which order in which channel.
 //!
@@ -113,6 +114,13 @@ pub struct Community {
     /// False while the bot lacks the rights to post or delete in the chat.
     pub active: bool,
     pub links: Links,
+    /// When its admin made it visible in the directory; `None` while it is hidden.
+    pub public_since: Option<i64>,
+    /// The channel's `@name` and that of whoever linked it, as last seen. Either is `None`
+    /// when it has none (or the person no longer administers the channel); the directory
+    /// leaves the channel out until both are back.
+    pub channel_username: Option<String>,
+    pub admin_username: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -168,7 +176,10 @@ impl Store {
                  created_by INTEGER NOT NULL,
                  created_at INTEGER NOT NULL DEFAULT (unixepoch()),
                  active     INTEGER NOT NULL DEFAULT 1,
-                 links      TEXT    NOT NULL DEFAULT 'text'
+                 links      TEXT    NOT NULL DEFAULT 'text',
+                 public_since     INTEGER,
+                 channel_username TEXT,
+                 admin_username   TEXT
              );
              CREATE TABLE IF NOT EXISTS users (
                  id   INTEGER PRIMARY KEY,
@@ -183,18 +194,25 @@ impl Store {
                  PRIMARY KEY (mostro, order_id, chat_id)
              );",
         )?;
-        // Databases created before the column existed get it, with the default for every
+        // Databases created before a column existed get it, with its default for every
         // channel.
-        let has_links: bool = conn.query_row(
-            "SELECT COUNT(*) > 0 FROM pragma_table_info('communities') WHERE name = 'links'",
-            [],
-            |r| r.get(0),
-        )?;
-        if !has_links {
-            conn.execute(
-                "ALTER TABLE communities ADD COLUMN links TEXT NOT NULL DEFAULT 'text'",
-                [],
+        for (column, definition) in [
+            ("links", "TEXT NOT NULL DEFAULT 'text'"),
+            ("public_since", "INTEGER"),
+            ("channel_username", "TEXT"),
+            ("admin_username", "TEXT"),
+        ] {
+            let exists: bool = conn.query_row(
+                "SELECT COUNT(*) > 0 FROM pragma_table_info('communities') WHERE name = ?1",
+                [column],
+                |r| r.get(0),
             )?;
+            if !exists {
+                conn.execute(
+                    &format!("ALTER TABLE communities ADD COLUMN {column} {definition}"),
+                    [],
+                )?;
+            }
         }
         Ok(Self { conn })
     }
@@ -379,6 +397,39 @@ impl Store {
         Ok(())
     }
 
+    /// Shows the channel in the directory from now on, or hides it.
+    pub fn set_public(&self, id: i64, public: bool) -> Result<()> {
+        self.conn.execute(
+            "UPDATE communities SET public_since = CASE WHEN ?2 THEN unixepoch() END WHERE id = ?1",
+            params![id, public],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_usernames(&self, id: i64, channel: Option<&str>, admin: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE communities SET channel_username = ?2, admin_username = ?3 WHERE id = ?1",
+            params![id, channel, admin],
+        )?;
+        Ok(())
+    }
+
+    /// Channels made visible, whether they show right now or not, to keep their names fresh.
+    pub fn public_communities(&self) -> Result<Vec<Community>> {
+        self.communities("WHERE public_since IS NOT NULL ORDER BY id", [])
+    }
+
+    /// What the directory shows: visible channels that are working, are public and have an
+    /// admin with a username, in the order they were made visible.
+    pub fn directory(&self) -> Result<Vec<Community>> {
+        self.communities(
+            "WHERE public_since IS NOT NULL AND active = 1
+                 AND channel_username IS NOT NULL AND admin_username IS NOT NULL
+             ORDER BY public_since, id",
+            [],
+        )
+    }
+
     pub fn set_links(&self, id: i64, links: Links) -> Result<()> {
         self.conn.execute(
             "UPDATE communities SET links = ?2 WHERE id = ?1",
@@ -504,7 +555,8 @@ impl Store {
 
 fn community_sql(filter: &str) -> String {
     format!(
-        "SELECT id, chat_id, title, node, side, lang, created_by, active, links
+        "SELECT id, chat_id, title, node, side, lang, created_by, active, links,
+                public_since, channel_username, admin_username
          FROM communities {filter}"
     )
 }
@@ -522,6 +574,9 @@ fn community_row(r: &Row) -> rusqlite::Result<Community> {
         created_by: r.get(6)?,
         active: r.get(7)?,
         links: Links::from_code(&r.get::<_, String>(8)?).unwrap_or(Links::Text),
+        public_since: r.get(9)?,
+        channel_username: r.get(10)?,
+        admin_username: r.get(11)?,
     })
 }
 
@@ -690,6 +745,43 @@ pub(crate) mod tests {
             s.community_by_chat("-100").unwrap().unwrap().links,
             Links::Text
         );
+    }
+
+    #[test]
+    fn the_directory_shows_only_what_is_ready() {
+        let s = Store::in_memory().unwrap();
+        s.upsert_node(&node("n1")).unwrap();
+        let a = s
+            .insert_community(&new_community("-1", "n1", Side::All))
+            .unwrap()
+            .unwrap();
+        let b = s
+            .insert_community(&new_community("-2", "n1", Side::All))
+            .unwrap()
+            .unwrap();
+        let ids = |s: &Store| -> Vec<i64> { s.directory().unwrap().iter().map(|c| c.id).collect() };
+
+        // Hidden by default.
+        s.set_usernames(a, Some("chan_a"), Some("admin_a")).unwrap();
+        assert!(ids(&s).is_empty());
+
+        s.set_public(a, true).unwrap();
+        s.set_public(b, true).unwrap();
+        assert_eq!(ids(&s), [a], "b has no usernames yet");
+        assert_eq!(s.public_communities().unwrap().len(), 2);
+
+        s.set_usernames(b, Some("chan_b"), Some("admin_b")).unwrap();
+        assert_eq!(ids(&s), [a, b]);
+
+        // The admin dropped their username, or the bot lost its rights.
+        s.set_usernames(a, Some("chan_a"), None).unwrap();
+        assert_eq!(ids(&s), [b]);
+        s.set_usernames(a, Some("chan_a"), Some("admin_a")).unwrap();
+        s.set_active(b, false).unwrap();
+        assert_eq!(ids(&s), [a]);
+
+        s.set_public(a, false).unwrap();
+        assert!(ids(&s).is_empty());
     }
 
     #[test]
