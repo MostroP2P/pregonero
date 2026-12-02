@@ -312,7 +312,7 @@ impl App {
                 } else if let Some(id) = data.strip_prefix("c:set:").and_then(|s| s.parse().ok()) {
                     self.settings(&user, lang, id, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:sl:").and_then(|s| s.parse().ok()) {
-                    self.links_settings(&user, lang, id, screen).await;
+                    self.links_settings(&user, lang, id, None, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:sd:").and_then(|s| s.parse().ok()) {
                     self.directory_settings(&user, lang, id, screen).await;
                 } else if let Some(id) = data.strip_prefix("c:sg:").and_then(|s| s.parse().ok()) {
@@ -781,15 +781,26 @@ impl App {
         self.show(user.id, screen, &text, Some(&keyboard)).await;
     }
 
-    async fn links_settings(&self, user: &User, lang: Lang, id: i64, screen: Screen) {
+    /// What to do with links. `note` says how changing it went.
+    async fn links_settings(
+        &self,
+        user: &User,
+        lang: Lang,
+        id: i64,
+        note: Option<String>,
+        screen: Screen,
+    ) {
         let t = lang.ui();
         let Some(c) = self.managed(user, lang, id, screen).await else {
             return;
         };
-        let text = fill(
+        let mut text = fill(
             t.settings_links,
             &[("channel", &c.title), ("links", links_name(t, c.links))],
         );
+        if let Some(note) = note {
+            text.push_str(&format!("\n\n{note}"));
+        }
         let choices = Links::ALL
             .iter()
             .map(|&l| {
@@ -806,7 +817,10 @@ impl App {
         self.show(user.id, screen, &text, Some(&keyboard)).await;
     }
 
-    async fn set_links(&self, user: &User, lang: Lang, id: i64, links: Links, screen: Screen) {
+    /// Changes what to do with links, and rewrites the orders already posted: hiding a link
+    /// someone just spotted must not wait for the order to go.
+    async fn set_links(&mut self, user: &User, lang: Lang, id: i64, links: Links, screen: Screen) {
+        let t = lang.ui();
         let Some(c) = self.managed(user, lang, id, screen).await else {
             return;
         };
@@ -820,7 +834,35 @@ impl App {
             return;
         }
         tracing::info!("{}: links {} by user {}", c.title, links.code(), user.id);
-        self.links_settings(user, lang, id, screen).await;
+        let header = fill(
+            t.settings_links,
+            &[("channel", &c.title), ("links", links_name(t, links))],
+        );
+        let note = self
+            .rewrite(user.id, lang, &Community { links, ..c }, &header, screen)
+            .await;
+        self.links_settings(user, lang, id, Some(note), screen)
+            .await;
+    }
+
+    /// Rewrites the orders posted in `c` after one of its settings changed, showing
+    /// `header` meanwhile. Returns how it went, to show under the setting.
+    async fn rewrite(
+        &mut self,
+        user: i64,
+        lang: Lang,
+        c: &Community,
+        header: &str,
+        screen: Screen,
+    ) -> String {
+        let t = lang.ui();
+        // One edit per second: say so before, it can take a while.
+        self.show(user, screen, &format!("{header}\n\n{}", t.rewriting), None)
+            .await;
+        match self.rewrite_channel(c).await {
+            Some(n) => fill(t.rewritten, &[("n", &n.to_string())]),
+            None => t.rewrite_failed.to_string(),
+        }
     }
 
     /// The language of the channel's messages. `note` says how changing it went.
@@ -888,26 +930,15 @@ impl App {
             user.id
         );
 
-        // One edit per second: say so before, it can take a while.
-        let rewriting = fill(
+        let header = fill(
             t.settings_lang,
             &[("channel", &c.title), ("lang", post_lang.name())],
         );
-        self.show(
-            user.id,
-            screen,
-            &format!("{rewriting}\n\n{}", t.lang_rewriting),
-            None,
-        )
-        .await;
         let c = Community {
             lang: post_lang,
             ..c
         };
-        let note = match self.rewrite_channel(&c).await {
-            Some(n) => fill(t.lang_rewritten, &[("n", &n.to_string())]),
-            None => t.lang_rewrite_failed.to_string(),
-        };
+        let note = self.rewrite(user.id, lang, &c, &header, screen).await;
         self.lang_settings(user, lang, id, Some(note), screen).await;
     }
 

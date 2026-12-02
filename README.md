@@ -86,7 +86,8 @@ be changed in it:
   maker writes, for instance in the payment methods, so nobody can use the channel to
   spread malicious links. **Allow** leaves them clickable; **As text** (the default) shows
   them as code, which can be read and copied but not tapped; **Hide** puts "(🔗 see the
-  app)" in their place. It applies to orders published from then on.
+  app)" in their place. Changing it also updates the orders already posted, in place and
+  without notifying anyone.
 - **Directory** (hidden by default): **Visible** lists the channel under **🌍 Communities**,
   with its node and the @username of whoever linked it. The channel must be public and
   that person needs a Telegram username.

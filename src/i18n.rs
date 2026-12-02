@@ -128,9 +128,9 @@ pub struct Ui {
     pub settings_directory: &'static str,
     pub btn_settings_lang: &'static str,
     pub settings_lang: &'static str,
-    pub lang_rewriting: &'static str,
-    pub lang_rewritten: &'static str,
-    pub lang_rewrite_failed: &'static str,
+    pub rewriting: &'static str,
+    pub rewritten: &'static str,
+    pub rewrite_failed: &'static str,
     pub links_allow: &'static str,
     pub links_text: &'static str,
     pub links_hide: &'static str,
@@ -331,17 +331,18 @@ static UI_ES: Ui = Ui {
     settings_lang: "🌐 Idioma de los mensajes en {channel}: {lang}\n\n\
         Al cambiarlo también traduzco las órdenes que ya están publicadas: se quedan en su \
         sitio y no avisan a nadie.",
-    lang_rewriting: "⏳ Traduciendo las órdenes publicadas…",
-    lang_rewritten: "✅ {n} órdenes traducidas.",
-    lang_rewrite_failed: "⚠️ No pude consultar las órdenes en Nostr: las ya publicadas siguen \
-        en el idioma anterior. Las nuevas salen en el nuevo.",
+    rewriting: "⏳ Actualizando las órdenes publicadas…",
+    rewritten: "✅ {n} órdenes actualizadas.",
+    rewrite_failed: "⚠️ No pude consultar las órdenes en Nostr: las ya publicadas siguen como \
+        estaban. Las nuevas salen con el cambio.",
     settings_links: "🔗 Enlaces en {channel}: {links}\n\n\
         Son las URLs, @usuarios y emails que escribe quien crea la orden, por ejemplo en los \
         métodos de pago, y pueden llevar a estafas.\n\
         • Permitir: se pueden pulsar.\n\
         • Como texto: se leen, pero no se pueden pulsar.\n\
         • Ocultar: en su lugar sale «ver en la app».\n\
-        El cambio vale para las órdenes que se publiquen a partir de ahora.",
+        Al cambiarlo también actualizo las órdenes que ya están publicadas: se quedan en su \
+        sitio y no avisan a nadie.",
     settings_directory: "🌍 Directorio para {channel}: {directory}\n\n\
         Visible pone tu canal, tu @usuario y el nodo en «Comunidades», a la vista de \
         cualquiera. El canal tiene que ser público y tú necesitas un nombre de usuario en \
@@ -472,17 +473,18 @@ static UI_EN: Ui = Ui {
     settings_lang: "🌐 Message language in {channel}: {lang}\n\n\
         Changing it also translates the orders already posted: they keep their place and \
         notify nobody.",
-    lang_rewriting: "⏳ Translating the posted orders…",
-    lang_rewritten: "✅ {n} orders translated.",
-    lang_rewrite_failed: "⚠️ I couldn't fetch the orders from Nostr: those already posted \
-        stay in the old language. New ones come out in the new one.",
+    rewriting: "⏳ Updating the posted orders…",
+    rewritten: "✅ {n} orders updated.",
+    rewrite_failed: "⚠️ I couldn't fetch the orders from Nostr: those already posted stay as \
+        they were. New ones come out with the change.",
     settings_links: "🔗 Links in {channel}: {links}\n\n\
         These are the URLs, @usernames and emails the order's maker writes, in the payment \
         methods for instance, and they can lead to scams.\n\
         • Allow: they can be tapped.\n\
         • As text: they can be read but not tapped.\n\
         • Hide: \"see the app\" is shown instead.\n\
-        The change applies to orders published from now on.",
+        Changing it also updates the orders already posted: they keep their place and notify \
+        nobody.",
     settings_directory: "🌍 Directory for {channel}: {directory}\n\n\
         Visible puts your channel, your @username and the node in \"Communities\", for anyone \
         to see. The channel must be public and you need a Telegram username.",
@@ -612,17 +614,18 @@ static UI_PT: Ui = Ui {
     settings_lang: "🌐 Idioma das mensagens em {channel}: {lang}\n\n\
         Ao mudá-lo, também traduzo as ordens já publicadas: elas ficam no mesmo lugar e não \
         notificam ninguém.",
-    lang_rewriting: "⏳ Traduzindo as ordens publicadas…",
-    lang_rewritten: "✅ {n} ordens traduzidas.",
-    lang_rewrite_failed: "⚠️ Não consegui consultar as ordens no Nostr: as já publicadas \
-        continuam no idioma anterior. As novas saem no novo.",
+    rewriting: "⏳ Atualizando as ordens publicadas…",
+    rewritten: "✅ {n} ordens atualizadas.",
+    rewrite_failed: "⚠️ Não consegui consultar as ordens no Nostr: as já publicadas \
+        continuam como estavam. As novas saem com a mudança.",
     settings_links: "🔗 Links em {channel}: {links}\n\n\
         São as URLs, @usuários e e-mails que quem cria a ordem escreve, por exemplo nos \
         métodos de pagamento, e podem levar a golpes.\n\
         • Permitir: podem ser tocados.\n\
         • Como texto: podem ser lidos, mas não tocados.\n\
         • Ocultar: no lugar aparece «veja no app».\n\
-        A mudança vale para as ordens publicadas a partir de agora.",
+        Ao mudá-lo, também atualizo as ordens já publicadas: elas ficam no mesmo lugar e não \
+        notificam ninguém.",
     settings_directory: "🌍 Diretório para {channel}: {directory}\n\n\
         Visível coloca seu canal, seu @usuário e o nó em «Comunidades», à vista de \
         qualquer pessoa. O canal precisa ser público e você precisa de um nome de usuário no \
