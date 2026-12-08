@@ -3,7 +3,9 @@
 *Español más abajo.*
 
 Pregonero is a Telegram bot that publishes the orders of Mostro nodes in Telegram
-channels. This policy covers the public instance and any instance run with this code
+channels. This policy covers the public instances,
+[@mostropregonerobot](https://t.me/mostropregonerobot) and
+[@mostronerobot](https://t.me/mostronerobot), and any instance run with this code
 unchanged; whoever runs an instance is responsible for it.
 
 ## What is stored
@@ -38,7 +40,9 @@ have your user id and language removed too, contact the operator of the instance
 # Política de privacidad
 
 Pregonero es un bot de Telegram que publica las órdenes de nodos Mostro en canales de
-Telegram. Esta política se aplica a la instancia pública y a cualquier instancia que use
+Telegram. Esta política se aplica a las instancias públicas,
+[@mostropregonerobot](https://t.me/mostropregonerobot) y
+[@mostronerobot](https://t.me/mostronerobot), y a cualquier instancia que use
 este código sin cambios; quien la opera es responsable de ella.
 
 ## Qué se guarda
