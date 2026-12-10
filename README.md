@@ -134,7 +134,7 @@ SQLite. Optional variables:
 |---|---|---|
 | `PREGONERO_DB` | `pregonero.db` | SQLite database |
 | `PREGONERO_RECONCILE_SECS` | `300` | Seconds between reconciliations |
-| `MOSTRO_WEB_APP` | `https://mostro.network/app/#/order_link` | Where the order button leads |
+| `MOSTRO_WEB_APP` | `https://app.mostro.network/#/order_link` | Where the order button leads |
 | `RUST_LOG` | `pregonero=info,nostr_sdk=warn` | Log level |
 
 ### 3. Run

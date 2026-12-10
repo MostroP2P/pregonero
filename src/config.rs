@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 
-const DEFAULT_WEB_APP: &str = "https://mostro.network/app/#/order_link";
+const DEFAULT_WEB_APP: &str = "https://app.mostro.network/#/order_link";
 const DEFAULT_DB: &str = "pregonero.db";
 const DEFAULT_RECONCILE_SECS: u64 = 300;
 
