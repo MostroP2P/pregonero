@@ -92,6 +92,10 @@ pub struct Ui {
     pub btn_list: &'static str,
     pub btn_help: &'static str,
     pub btn_lang: &'static str,
+    pub btn_version: &'static str,
+    pub version: &'static str,
+    pub version_notes: &'static str,
+    pub version_source: &'static str,
     pub btn_continue: &'static str,
     pub btn_cancel: &'static str,
     pub btn_back: &'static str,
@@ -255,7 +259,7 @@ static POST_PT: Post = Post {
 };
 
 static UI_ES: Ui = Ui {
-    welcome: "¡Hola! Soy Pregonero 🧌\n\n\
+    welcome: "¡Hola! Soy Pregonero 🔔🧌\n\n\
         Publico las órdenes de un nodo Mostro en tu canal de Telegram y las borro en cuanto \
         dejan de estar disponibles.\n\n\
         ¿Qué quieres hacer?",
@@ -272,6 +276,7 @@ static UI_ES: Ui = Ui {
         /ajustes – configurar un canal\n\
         /comunidades – ver las comunidades\n\
         /idioma – cambiar el idioma\n\
+        /version – ver la versión del bot\n\
         /cancelar – cancelar lo que estés haciendo\n\
         /ayuda – esta ayuda",
     choose_lang: "Elige el idioma · Choose your language · Escolha o idioma",
@@ -280,6 +285,10 @@ static UI_ES: Ui = Ui {
     btn_list: "📋 Mis canales",
     btn_help: "❓ Ayuda",
     btn_lang: "🌐 Idioma",
+    btn_version: "ℹ️ Versión",
+    version: "🔔🧌 Pregonero v{version}",
+    version_notes: "📝 Novedades de esta versión",
+    version_source: "💻 Código fuente",
     btn_continue: "Continuar ▶️",
     btn_cancel: "✖️ Cancelar",
     btn_back: "◀️ Atrás",
@@ -396,7 +405,7 @@ static UI_ES: Ui = Ui {
 };
 
 static UI_EN: Ui = Ui {
-    welcome: "Hi! I'm Pregonero 🧌\n\n\
+    welcome: "Hi! I'm Pregonero 🔔🧌\n\n\
         I publish the orders of a Mostro node in your Telegram channel and delete them as \
         soon as they are no longer available.\n\n\
         What would you like to do?",
@@ -414,6 +423,7 @@ static UI_EN: Ui = Ui {
         /settings – configure a channel\n\
         /communities – see the communities\n\
         /language – change the language\n\
+        /version – see the bot's version\n\
         /cancel – cancel what you are doing\n\
         /help – this help",
     choose_lang: "Elige el idioma · Choose your language · Escolha o idioma",
@@ -422,6 +432,10 @@ static UI_EN: Ui = Ui {
     btn_list: "📋 My channels",
     btn_help: "❓ Help",
     btn_lang: "🌐 Language",
+    btn_version: "ℹ️ Version",
+    version: "🔔🧌 Pregonero v{version}",
+    version_notes: "📝 What's new in this version",
+    version_source: "💻 Source code",
     btn_continue: "Continue ▶️",
     btn_cancel: "✖️ Cancel",
     btn_back: "◀️ Back",
@@ -537,7 +551,7 @@ static UI_EN: Ui = Ui {
 };
 
 static UI_PT: Ui = Ui {
-    welcome: "Olá! Eu sou o Pregonero 🧌\n\n\
+    welcome: "Olá! Eu sou o Pregonero 🔔🧌\n\n\
         Publico as ordens de um nó Mostro no seu canal do Telegram e as apago assim que \
         deixam de estar disponíveis.\n\n\
         O que você quer fazer?",
@@ -555,6 +569,7 @@ static UI_PT: Ui = Ui {
         /ajustes – configurar um canal\n\
         /comunidades – ver as comunidades\n\
         /idioma – mudar o idioma\n\
+        /version – ver a versão do bot\n\
         /cancelar – cancelar o que você estiver fazendo\n\
         /ajuda – esta ajuda",
     choose_lang: "Elige el idioma · Choose your language · Escolha o idioma",
@@ -563,6 +578,10 @@ static UI_PT: Ui = Ui {
     btn_list: "📋 Meus canais",
     btn_help: "❓ Ajuda",
     btn_lang: "🌐 Idioma",
+    btn_version: "ℹ️ Versão",
+    version: "🔔🧌 Pregonero v{version}",
+    version_notes: "📝 Novidades desta versão",
+    version_source: "💻 Código-fonte",
     btn_continue: "Continuar ▶️",
     btn_cancel: "✖️ Cancelar",
     btn_back: "◀️ Voltar",

@@ -26,6 +26,15 @@ use crate::telegram::{
 /// where the program runs from.
 const LOGO: &[u8] = include_bytes!("../logo/pregonero-start.jpg");
 
+/// The version running, from Cargo.toml, so it never has to be updated by hand.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+
+/// The GitHub release of the version running.
+fn release_url() -> String {
+    format!("{REPOSITORY}/releases/tag/v{VERSION}")
+}
+
 /// Channels per page of the directory. Each takes four lines on a phone; five keeps a
 /// page readable without much scrolling, and far under Telegram's 4096 characters.
 const DIRECTORY_PAGE: usize = 5;
@@ -232,6 +241,7 @@ impl App {
                     self.directory(user.id, lang, 0, Screen::New).await
                 }
                 "ayuda" | "help" | "ajuda" => self.help(user.id, lang, Screen::New).await,
+                "version" | "versao" => self.version(user.id, lang, Screen::New).await,
                 "idioma" | "language" => {
                     self.show(
                         user.id,
@@ -288,6 +298,7 @@ impl App {
             "menu:settings" => self.pick_channel(user.id, lang, screen).await,
             "menu:directory" => self.directory(user.id, lang, 0, screen).await,
             "menu:help" => self.help(user.id, lang, screen).await,
+            "menu:version" => self.version(user.id, lang, screen).await,
             "menu:lang" => {
                 self.show(
                     user.id,
@@ -362,6 +373,18 @@ impl App {
     async fn help(&self, user: i64, lang: Lang, screen: Screen) {
         let text = fill(lang.ui().help, &[("bot", &self.bot_name())]);
         self.show(user, screen, &text, Some(&back_keyboard(lang.ui())))
+            .await;
+    }
+
+    /// The version running, with links to its release notes and to the code.
+    async fn version(&self, user: i64, lang: Lang, screen: Screen) {
+        let t = lang.ui();
+        let mut text = Rich::new(&fill(t.version, &[("version", VERSION)]));
+        text.push("\n\n");
+        text.push_styled(t.version_notes, Style::Link(release_url()));
+        text.push("\n");
+        text.push_styled(t.version_source, Style::Link(REPOSITORY.to_string()));
+        self.show_rich(user, screen, &text, Some(&back_keyboard(t)))
             .await;
     }
 
@@ -1397,10 +1420,13 @@ fn menu_keyboard(t: &Ui) -> Keyboard {
         vec![(t.btn_new.to_string(), "menu:new".into())],
         vec![(t.btn_list.to_string(), "menu:list".into())],
         vec![(t.btn_settings.to_string(), "menu:settings".into())],
-        vec![(t.btn_directory.to_string(), "menu:directory".into())],
         vec![
+            (t.btn_directory.to_string(), "menu:directory".into()),
             (t.btn_help.to_string(), "menu:help".into()),
+        ],
+        vec![
             (t.btn_lang.to_string(), "menu:lang".into()),
+            (t.btn_version.to_string(), "menu:version".into()),
         ],
     ]
 }
@@ -1438,6 +1464,25 @@ fn back_keyboard(t: &Ui) -> Keyboard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn version_comes_from_cargo_and_links_its_release() {
+        assert_eq!(VERSION, env!("CARGO_PKG_VERSION"));
+        assert_eq!(
+            release_url(),
+            format!("https://github.com/MostroP2P/pregonero/releases/tag/v{VERSION}")
+        );
+        for lang in Lang::ALL {
+            let t = lang.ui();
+            let keyboard = menu_keyboard(t);
+            let last = keyboard.last().unwrap();
+            assert_eq!(last[0].1, "menu:lang");
+            assert_eq!(
+                last[1],
+                (t.btn_version.to_string(), "menu:version".to_string())
+            );
+        }
+    }
 
     fn member(status: &str, post: Option<bool>, delete: Option<bool>) -> ChatMember {
         ChatMember {

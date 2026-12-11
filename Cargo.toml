@@ -4,6 +4,7 @@ version = "0.2.1"
 edition = "2024"
 description = "Publishes the orders of one or more Mostro nodes to Telegram channels and removes them once they are no longer available"
 license = "MIT"
+repository = "https://github.com/MostroP2P/pregonero"
 
 [dependencies]
 anyhow = "1"
