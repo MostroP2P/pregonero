@@ -259,7 +259,7 @@ static POST_PT: Post = Post {
 };
 
 static UI_ES: Ui = Ui {
-    welcome: "¡Hola! Soy Pregonero 🧌\n\n\
+    welcome: "¡Hola! Soy Pregonero 🔔🧌\n\n\
         Publico las órdenes de un nodo Mostro en tu canal de Telegram y las borro en cuanto \
         dejan de estar disponibles.\n\n\
         ¿Qué quieres hacer?",
@@ -286,7 +286,7 @@ static UI_ES: Ui = Ui {
     btn_help: "❓ Ayuda",
     btn_lang: "🌐 Idioma",
     btn_version: "ℹ️ Versión",
-    version: "Pregonero v{version}",
+    version: "🔔🧌 Pregonero v{version}",
     version_notes: "📝 Novedades de esta versión",
     version_source: "💻 Código fuente",
     btn_continue: "Continuar ▶️",
@@ -405,7 +405,7 @@ static UI_ES: Ui = Ui {
 };
 
 static UI_EN: Ui = Ui {
-    welcome: "Hi! I'm Pregonero 🧌\n\n\
+    welcome: "Hi! I'm Pregonero 🔔🧌\n\n\
         I publish the orders of a Mostro node in your Telegram channel and delete them as \
         soon as they are no longer available.\n\n\
         What would you like to do?",
@@ -433,7 +433,7 @@ static UI_EN: Ui = Ui {
     btn_help: "❓ Help",
     btn_lang: "🌐 Language",
     btn_version: "ℹ️ Version",
-    version: "Pregonero v{version}",
+    version: "🔔🧌 Pregonero v{version}",
     version_notes: "📝 What's new in this version",
     version_source: "💻 Source code",
     btn_continue: "Continue ▶️",
@@ -551,7 +551,7 @@ static UI_EN: Ui = Ui {
 };
 
 static UI_PT: Ui = Ui {
-    welcome: "Olá! Eu sou o Pregonero 🧌\n\n\
+    welcome: "Olá! Eu sou o Pregonero 🔔🧌\n\n\
         Publico as ordens de um nó Mostro no seu canal do Telegram e as apago assim que \
         deixam de estar disponíveis.\n\n\
         O que você quer fazer?",
@@ -579,7 +579,7 @@ static UI_PT: Ui = Ui {
     btn_help: "❓ Ajuda",
     btn_lang: "🌐 Idioma",
     btn_version: "ℹ️ Versão",
-    version: "Pregonero v{version}",
+    version: "🔔🧌 Pregonero v{version}",
     version_notes: "📝 Novidades desta versão",
     version_source: "💻 Código-fonte",
     btn_continue: "Continuar ▶️",
